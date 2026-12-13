@@ -10,10 +10,10 @@ ArceOS RV32 QEMU → ArceOS RV32 ESP32-S31 板级 → Starry RV32 QEMU → Starr
 
 | 阶段 | 文档 | 内容 | 状态 |
 |---|---|---|---|
-| 1 | [stage1-arceos-rv32-qemu/](stage1-arceos-rv32-qemu/README.md) | 板无关 RV32：target、ax-atomic、axcpu、someboot/somehal、ArceOS QEMU | 完成并验证 |
-| 2 | [stage2-arceos-rv32-board/](stage2-arceos-rv32-board/README.md) | ESP32-S31 板级：内置 DTB、CLIC、SBI console、ArceOS 预设、打包契约 | 完成并验证（构建） |
-| 3 | [stage3-starry-rv32-qemu/](stage3-starry-rv32-qemu/README.md) | Starry RV32：32 位 ABI、QEMU 预设、initramfs 测试 | 当前阶段 |
-| 4 | [stage4-starry-rv32-board/](stage4-starry-rv32-board/README.md) | Starry 板级启动、用户态 init、flash rootfs | 未开始 |
+| 1 | [stage1-arceos-rv32-qemu/](stages/stage1-arceos-rv32-qemu/README.md) | 板无关 RV32：target、ax-atomic、axcpu、someboot/somehal、ArceOS QEMU | 完成并验证 |
+| 2 | [stage2-arceos-rv32-board/](stages/stage2-arceos-rv32-board/README.md) | ESP32-S31 板级：内置 DTB、CLIC、SBI console、ArceOS 预设、打包契约 | 完成并验证（构建） |
+| 3 | [stage3-starry-rv32-qemu/](stages/stage3-starry-rv32-qemu/README.md) | Starry RV32：32 位 ABI、QEMU 预设、initramfs 测试 | 当前阶段 |
+| 4 | [stage4-starry-rv32-board/](stages/stage4-starry-rv32-board/README.md) | Starry 板级启动、用户态 init、flash rootfs | 未开始 |
 
 ## 仓库与分支
 
@@ -94,6 +94,9 @@ flowchart LR
 
 `components/ax-config/src/boards/esp32s31.dts` 的 memory 节点覆盖 `0x50000000..0x50E78000`；
 pstore、fw-heap、OpenSBI 不进入内核内存图。
+
+ESP32-S31 硬件、社区 Linux 发布包、`espflash` 版本与刷写命令见
+[esp32s31-flash.md](esp32s31-flash.md)。
 
 ## 验证环境与矩阵
 
