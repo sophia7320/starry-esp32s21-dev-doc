@@ -26,6 +26,14 @@
 - 分区表以 CSV + 二进制提交在 `scripts/esp32s31/`，由 `espflash` 写入 `0x8000`；
 - 镜像使用 `-Copt-level=z`，产物 4,972,868 B，满足 5 MiB 载荷与 span 约束。
 
+### 板级内存预算
+
+- 板级 SRAM 16 MiB，内核启动后堆约 9.16 MiB；默认 4096 线程容量会在启动末期耗尽堆；
+- 实板在 `ax_net` 启动协议执行器时报 `RuntimeFailure(4)`（`NoMemory`）；
+- 预设新增 `AX_TASK_THREAD_CAPACITY=512`，通过 `axruntime` 构建期常量传给
+  `TaskSystemConfig::with_thread_capacity`；未设置时保持默认；
+- 新增 `rv32-lowmem` QEMU 用例，在 8.71 MiB 堆下验证启动到用户态 init。
+
 ### 构建后打包
 
 - 预设环境 `AXBUILD_POST_BUILD=scripts/esp32s31/pack.py`；
@@ -40,7 +48,9 @@ cargo xtask starry build --preset esp32s31      # 通过；产出 Image 4,972,86
 cargo xtask arceos build --preset esp32s31      # 通过（someboot 空内嵌）
 cargo xtask arceos test qemu --arch riscv32 -g rust   # 6/6
 cargo xtask arceos test qemu --arch riscv64 -g rust   # 6/6
-cargo xtask starry test qemu --arch riscv32           # 2/2
+cargo xtask starry test qemu --arch riscv32           # 3/3（含 rv32-lowmem）
+cargo xtask starry test qemu --arch riscv64 -c pid1    # 1/1
+cargo xtask test --since HEAD~1                        # 554 个 std 测试通过
 ```
 
 ## 范围与限制

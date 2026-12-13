@@ -28,5 +28,19 @@
 - `somehal::host_initramfs` 接管后，内核从 cpio 挂载根并查找 `/init`；
 - cpio 中的 `init` 为静态 ELF32，打印标记后保持阻塞。
 
-构建产物已验证：镜像含 cpio、大小 4,972,868 B、span 满足 loader 约束。实板运行未验证；
-若归档未被接管，仍会走到 `No working init found among candidates`。此外，`fit_its = None`。
+构建产物已验证：镜像含 cpio、大小 4,972,868 B、span 满足 loader 约束；cpio 的 name/data
+补零由构建期校验强制。实板运行已验证到 `host initramfs unpacked: UnpackReport { archives: 1,
+entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。此外，`fit_its = None`。
+
+## 4. 内存预算与线程容量
+
+板级 SRAM 16 MiB，内核启动后可用于堆的空间为 9.16 MiB（`0xB0550000`，`0x928000`）。
+默认调度器为 4096 个线程预留每线程调度存储，启动末期会耗尽该堆：
+
+- 实板表现：`ax_net` 启动 `net-protocol` 执行器时线程资源分配失败，
+  `RuntimeFailure(4)`；`RuntimeStatus::NoMemory = 4`。
+- QEMU 复现：`rv32-lowmem` 用例固定 32 MiB 内存，启动后堆 8.71 MiB，复现 `NoMemory`。
+- 修复：板级预设设置 `AX_TASK_THREAD_CAPACITY=512`，由 `TaskSystemConfig` 按值覆盖容量；
+  默认（未设置）仍为 4096。
+
+`rv32-lowmem` 作为该内存预算的回归用例保留在 `test-suit/starryos/qemu/rv32-lowmem/`。
