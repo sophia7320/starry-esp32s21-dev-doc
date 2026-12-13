@@ -15,6 +15,9 @@ ArceOS RV32 QEMU → ArceOS RV32 ESP32-S31 板级 → Starry RV32 QEMU → Starr
 | 3 | [stage3-starry-rv32-qemu/](stages/stage3-starry-rv32-qemu/README.md) | Starry RV32：32 位 ABI、QEMU 预设、initramfs 测试 | 当前阶段 |
 | 4 | [stage4-starry-rv32-board/](stages/stage4-starry-rv32-board/README.md) | Starry 板级启动、用户态 init、flash rootfs | 未开始 |
 
+各阶段 PR 文案见 [prs/](prs/README.md)：阶段 1 已提交（[#3318](https://github.com/rcore-os/tgoskits/pull/3318)），
+阶段 2 为 DRAFT。
+
 ## 仓库与分支
 
 | 项 | 值 |
