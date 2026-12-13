@@ -95,8 +95,8 @@ flowchart LR
 `components/ax-config/src/boards/esp32s31.dts` 的 memory 节点覆盖 `0x50000000..0x50E78000`；
 pstore、fw-heap、OpenSBI 不进入内核内存图。
 
-ESP32-S31 硬件、社区 Linux 发布包、`espflash` 版本与刷写命令见
-[esp32s31-flash.md](esp32s31-flash.md)。
+项目全局数据（硬件常量、分区表、社区 Linux 发布包、工具版本）见
+[global-data.md](global-data.md)。
 
 ## 验证环境与矩阵
 
