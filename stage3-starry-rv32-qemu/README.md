@@ -1,0 +1,32 @@
+# 阶段 3：Starry RV32 QEMU 适配
+
+阶段 3 让 StarryOS 内核在 RV32 单 hart 的 QEMU `virt` 上完成构建、启动并运行第一个用户态
+init。当前处于本阶段。
+
+## 当前状态
+
+| 项 | 状态 |
+|---|---|
+| Starry RV32 QEMU 构建 | 通过 |
+| `cargo xtask starry test qemu --arch riscv32 -c rv32-initramfs` | `1/1` 用例通过 |
+| 用户态 init | 静态 ELF32，进入用户态并输出 `STARRY_RV32_INIT_PASSED` |
+| 实板 Starry | 属于阶段 4；板级镜像未内嵌用户态 init |
+
+运行签名：
+
+```text
+Enter user space: ip=0x10000, sp=0x5fffff40
+STARRY_RV32_INIT_PASSED
+```
+
+## 文件
+
+| 文件 | 内容 |
+|---|---|
+| [user-memory-layout.md](user-memory-layout.md) | 内核配置选择与 1.5 GiB 用户空间布局 |
+| [abi.md](abi.md) | time64/`*64` UAPI、旧编号 syscall、寄存器对参数、ShmidDs |
+| [elf-and-stack.md](elf-and-stack.md) | ELF32 加载、重定位范围、初始栈 16 字节对齐 |
+| [atomics-scheduling.md](atomics-scheduling.md) | ax_atomic 使用与单核调度配置 |
+| [qemu-preset.md](qemu-preset.md) | `qemu-riscv32` 预设与启动参数降级 |
+| [qemu-test.md](qemu-test.md) | `rv32-initramfs` 用例与验证结果 |
+| [scope.md](scope.md) | 本阶段覆盖范围与未覆盖项 |
