@@ -1,64 +1,266 @@
 # feat(riscv32): bring up single-core ArceOS QEMU test path
 
-- PR：<https://github.com/rcore-os/tgoskits/pull/3318>
-- 目标分支：`rcore-os/tgoskits` `dev`
+- PR：https://github.com/rcore-os/tgoskits/pull/3318
+- 目标分支：`dev`
 - 来源分支：`feat/riscv32-qemu-bringup`
-- 状态：`OPEN`、`MERGEABLE`、`BLOCKED`（等待审查）
-- 基线：已并入上游 `dev` `e6d8b09a1`
+- 状态：`OPEN`、`MERGEABLE`
+- 权威来源：GitHub PR 描述（本文件与其同步）
 
-## 背景
+---
 
-ESP32-S31 是 32 位 RISC-V SoC。板级移植需要一条板无关的 RV32 验证路径：
-在 QEMU `virt` 单 hart 上让 ArceOS 完整启动并通过测试批次。
 
-## 方案
+## 当前问题
 
-### 构建与目标
+ESP32-S31 是 32 位 RISC-V SoC。板级 StarryOS 移植前，需要先让通用 RV32 验证路径在 QEMU 单 hart 上稳定通过。
 
-- `axbuild` 增加 riscv32 `ArchSpec`、bare/std 目标与交叉编译规格。
-- 裸机目标使用 `riscv32imac-unknown-none-elf` + `-Z build-std=core,alloc`；
-  std 目标使用 `riscv32gc-unknown-linux-musl` JSON。
-- RV32 的 direct host initramfs/cmdline 在共享 QEMU 启动出口降为 `-initrd`/`-append`。
+本 PR 解决 RV32 在 ArceOS 测试路径上的以下问题：
 
-### ax-atomic
+- RV32 缺少可用的浮点保存/恢复实现；
+- TLS 段布局和 `pthread_attr_t` 大小按 64 位假设处理；
+- 64 位原子操作在无原生 64 位原子的目标上无法编译；
+- lockdep class key 依赖指针对齐，RV32 上无法编码 subclass；
+- RV32 不应启用 ACPI PCIe 路径；
+- RV32 QEMU 需要 virtio-mmio GPU/net 和对应的 host fixture；
+- 单核运行不能执行 SMP-only 用例。
 
-新增 `components/ax-atomic`：64 位目标重导出 core；RV32 的 64 位原子由
-`portable-atomic` 提供，按 `single-core`/`smp`/`fallback` 选择实现。
+## 修改方案
 
-### axcpu
+### 提交结构
 
-- RISC-V 后端统一到 `arch/riscv/`，公共汇编与寄存器层共享，位宽语义留在子目录。
-- Sv32 页表、satp 安装、TLB 刷新。
-- RV32 浮点上下文保存/恢复（`FpState`、`fsw`/`flw`/`fmv.w.x`）。
-- 陷阱帧、页错误、断点与 IRQ 分发；用户拷贝汇编按位宽选择。
-- TLS `.tdata`/`.tbss` 8 字节对齐；lockdep class/subclass 分开存储。
+| Commit | 说明 |
+|---|---|
+| `8140ede3b3` | `feat(axbuild): add riscv32 target plumbing` |
+| `17b45f1fdb` | `feat(axcpu): add riscv32 backend` |
+| `845977cf59` | `feat(someboot): add riscv32 backend` |
+| `70e8715c29` | `feat(platform): add riscv32 somehal backend` |
+| `0f7fa399d1` | `feat(riscv32): boot ArceOS on QEMU virt` |
+| `767c0f36ee` | `feat(riscv32): bring up single-core QEMU test path` |
+| `2f25cb2681` | `fix: clear riscv compile warnings` |
+| `0ea612e7aa` | `refactor(axcpu): share RISC-V backend code` |
+| `cb6ce2232c` | `fix: resolve riscv clippy findings` |
+| `2e2635d1ee` | `fix(ax-task): use loom update API in rt-lock model test` |
+| `eb4f1bc002` | `refactor(riscv): nest backends under arch/riscv` |
+| `65b76300d7` | `refactor(someboot): share RISC-V semantics under riscv` |
+| `62e2f4fb6` | `merge: integrate upstream/dev into rv32 bring-up` |
+| `cb35c7180` | `refactor(somehal): share RISC-V backend under riscv` |
+| `f8e54d2f8` | `refactor(axbuild): run RV32 QEMU handoff through raw args` |
+| `a28b886d4` | `fix: declare ax-atomic publish version` |
 
-### someboot / somehal
+PR 保持单个内聚单元：RV32 功能链路需要这些改动一起才能进入 QEMU 测试；不在功能链路上继续拆分独立 PR。
 
-- someboot 上移 RISC-V 公共语义，RV32 入口生成标准 Image 头并使用固件 FDT。
-- SBI 控制台经 `ArchConsoleOps` 状态机输出，MMU 切换期间保持 `Relocating`。
-- somehal 合并 RV32/RV64：FDT、16550、PLIC/CLINT、SBI timer、外部中断后端抽象。
+### RV32 架构与 target
+
+- RV32 bare/std target 增加 `+f`。
+- 实现 RV32 FP 状态保存/恢复：
+  - 32 位 `FpState` 和 `fcsr`；
+  - `fsw`/`flw`、`fmv.w.x`；
+  - 删除 `fp-simd is not implemented yet` 限制。
+- 增加 task-yield 使用的 RV32 浮点探针。
+
+### TLS
+
+- `PTHREAD_ATTR_SIZE` 按 `libc::pthread_attr_t` 计算，不再固定为 64 位大小。
+- someboot 链接模板将 RISC-V `.tdata`/`.tbss` 按 8 字节对齐，修复 RV32 TP 相对偏移不一致导致的 `std::thread` spawn hook TLS 读错字。
+
+### 64 位原子操作
+
+- 以下 crate 的 64 位原子统一改用 `ax-atomic`：
+  - `ax-block`
+  - `axfs-ng-vfs`
+  - `ax-fs-ng`
+  - `axfs-ramfs`
+  - `axfs-backends`
+  - `ax-net`
+  - `ax-alloc`
+  - `axlibc`
+  - `virtio-gpu`
+  - ArceOS 测试套件
+- 原子类型和 `Ordering` 从 `ax_atomic` 导入；`AtomicExt` 仅在 `not(target_has_atomic = "64")` 时导入。
+- 按 target 增加 `ax-atomic` 依赖，非 host 且无原生 64 位原子的目标启用 `single-core`。
+
+### Lockdep
+
+- class key 与 subclass 分开存储，不再把 subclass 压入指针低位。
+- RV32 的 `Location` 指针只有 4 字节对齐，原编码在 RV32 上无效。
+
+### Drivers 与 QEMU
+
+- RV32 禁用 ACPI PCIe 探测，使用 FDT 路径。
+- RV32 QEMU 使用 virtio-mmio 设备：
+  - `virtio-gpu-device`
+  - `virtio-net-device`
+- 增加 RV32 host HTTP/UDP echo fixture。
+- PCIe `virtio-gpu-pci` 在 RV32 上会触发 64 位 BAR 处理问题，不使用。
+
+### axcpu RISC-V 重构
+
+- RV32/RV64 后端合并到 `components/axcpu/src/arch/riscv/`。
+- 直接共用：
+  - `asm.rs`
+  - `barrier.rs`
+  - `boot.rs`
+  - `cache.rs`
+  - `interrupt.rs`
+  - `local_state.rs`
+  - `registers.rs`
+  - `macros.rs`
+  - `kernel_copy.S`
+  - `user_atomic.S`
+  - `user_copy.S`
+- 保留位宽专用：
+  - `context.rs`
+  - `mmu.rs`
+  - `paging/`
+  - `timer.rs`
+  - `capability.rs`
+  - `uspace.rs`
+  - `trap.rs` / `trap.S` / `trap_tls.S`
+  - `entry/`
+  - `riscv64/virtualization/`
+- `current` 别名和共享模块重导出统一放在 `arch/riscv/mod.rs`。
+
+### someboot/somehal RISC-V 布局
+
+- `someboot` 的 RV32/RV64 后端移动到 `platforms/someboot/src/arch/riscv/riscv32` 和 `riscv64`。
+- `someboot` 的公共语义上移到 `platforms/someboot/src/arch/riscv/`：启动记录、SBI、trap、console、页表、重定位和 linker 模板。
+- 位宽子目录只保留 `entry.rs` 的寄存器宽度差异；地址空间常量、PTE 层级、SATP 模式和 SBI 输出按目标位宽选择。
+- `somehal` 的 RV32/RV64 实现完全相同，已合并到 `platforms/somehal/src/arch/riscv/`；不再保留位宽重复目录。
+- 模块路径、linker 模板、重定位测试和文档引用同步更新。
+
+### 上游 UART MMU 重映射适配
+
+- 同步上游 `enable_mmu(early_mmio)`、`begin_mmu_switch(uart_mapping)` 和 `finish_relocation()` 流程。
+- 启动页表从普通 RAM 映射中排除 early UART 页，建立设备映射并逐页校验。
+- RV32 SBI console 使用上游 `BootConsole::SBI` 变体，通过 `ArchConsoleOps` 输出，不绕过 console 状态机。
+- SBI console 在 MMU 切换前进入 `Relocating`，切换后完成重映射状态迁移。
+
+### RV32 QEMU 直接启动参数
+
+- PR 不包含 `vendor/ostool`，依赖 crates.io `ostool 0.32.0`。
+- `ostool 0.32.0` 拒绝 RV32 的 direct host initramfs/cmdline handoff。
+- `axbuild` 在 RV32 运行前把 `boot.initramfs` 和 `boot.cmdline` 降为 QEMU 原生参数：
+  - `boot.initramfs` -> `-initrd`
+  - `boot.cmdline` -> `-append`
+- QEMU 通过 `/chosen` 把 initrd 和 bootargs 交给 someboot。
+- 不需要修改或 vendor `ostool`。
 
 ### 测试套件
 
-- RV32 批次使用 `-smp 1`、`max_cpu_num = 1`。
-- SMP-only 用例在运行时按 CPU 数判断并打印跳过原因，单核批次记为 pass。
-- 32 位安全的 `timespec` 构造与分配大小。
+- RV32 batch 使用 `-smp 1`、`max_cpu_num = 1`。
+- 单核 RV32 显式跳过 SMP-only 用例，而不是 panic：
+  - `mem-stage1-transition`
+  - `task-fair-idle-pull`
+  - `task-fair-wake-idle-sibling`
+  - `task-ipi`
+  - `task-pi-mutex`
+  - `task-rt-policy`
+  - `task-scheduler-irq-window`
+  - `task-cpu-lifecycle`
+- 测试中使用 32 位安全的 `timespec` 构造和分配大小。
+- task-yield 的 raw-lock 竞争检查只在 SMP 配置执行；单核下持有者关闭抢占后无法被抢占，因此跳过。
 
-## 验证
+## 测试验证
+
+### RV32 单核 batch
 
 ```bash
-cargo xtask arceos test qemu --arch riscv32 -g rust   # 6/6
-cargo xtask arceos test qemu --arch riscv64 -g rust   # 6/6
-cargo xtask test                                      # 97 个包全部通过
-cargo xtask clippy --package somehal --package ax-driver --package ax-task \
-  --package axfs-ng-vfs --package someboot --package axbuild --jobs 2   # 99 项检查通过
-cargo fmt --all                                       # 通过
+cargo xtask arceos test qemu --arch riscv32 -g rust
 ```
 
-## 范围与限制
+```text
+PASS general
+PASS task-cpu-lifecycle
+PASS net-unix-path
+PASS debug-panic-path
+PASS lockdep-detect
+PASS task-stack-guard-page
+result: 6/6 case(s) passed
+```
 
-- 只支持单 hart；RV32 SMP 未启用。
-- SMP-only 用例在单核下跳过，未实际执行。
-- 不包含 StarryOS 内核、ESP32-S31 板级与 RV32 ktest。
-- RV32 不启用 PCI/ACPI；QEMU 使用 virtio-mmio。
+上述 SMP-only 用例在单核下是显式 skip 后记为 pass，并未实际执行。
+
+### RV64 完整 batch
+
+```bash
+cargo xtask arceos test qemu --arch riscv64 -g rust
+```
+
+```text
+PASS general
+PASS task-cpu-lifecycle
+PASS net-unix-path
+PASS debug-panic-path
+PASS lockdep-detect
+PASS task-stack-guard-page
+result: 6/6 case(s) passed
+```
+
+两侧构建均无 warning。clippy 修复和 RISC-V 目录调整后均重新执行，结果一致。
+
+### 格式检查
+
+```bash
+cargo fmt --all
+```
+
+通过。
+
+### 发布预检
+
+```bash
+cargo publish --workspace --dry-run --no-verify
+```
+
+通过。`ax-atomic` 在工作区依赖中声明 `version = "0.1.0"` 和 `path`，发布时保留版本要求。
+
+### Clippy
+
+```bash
+cargo xtask clippy --since origin/dev
+```
+
+已执行。过程中修复：
+
+- `axstd::sync` 未保留 `atomic` 路径；
+- `ax-atomic` 在宿主目标上错误编译 `portable-atomic` 单核特性；
+- `ax-posix-api` 的跨位宽 `tv_nsec` 转换触发 `useless_conversion`；
+- `ax-task` 的 loom 模型测试误用了 `loom` 不支持的 `try_update`，测试内改用 `fetch_update`。
+
+最终仍被 `ax-cpu` 的 aarch64 配置阻断：
+
+```text
+Error: AArch64 future-incompatibility report ... is not an approved Rust #134375 exception
+Caused by: unapproved future-incompatible package `bitmaps@3.2.1`
+```
+
+该失败来自 `axbuild` 的未来不兼容白名单，只允许 `core@0.0.0` 和 `memchr@2.8.3`，不是本次改动引入的 clippy 诊断。因此 clippy 尚未全绿，PR 前需要处理该上游/工具链例外。
+
+## 已知限制
+
+- RV32 SMP 不稳定。3 或 4 hart 时，完整 general batch 可能在启动、`eventfd-epoll` 或 `task-rt-policy` 阶段挂起。本 PR 目标是单 hart。
+- SMP-only 用例在单核下跳过，未实际验证。
+- 本 PR 不包含 StarryOS kernel RV32 和 ktest RV32。当前没有 Starry 包声明 RV32 axtest target，也没有 RV32 rootfs/initramfs 支持。
+- RV32 不启用 PCI/ACPI；QEMU 使用 virtio-mmio 设备。
+- 不包含 ESP32-S31 板级验证。
+
+## 风险与影响
+
+- 原子操作改动按 target 生效；有原生 64 位原子的目标上，`ax-atomic` 直接重导出 `core`。
+- lockdep 每个 class 增加一个 `u32` 存储，并移除对指针对齐的依赖。
+- TLS 段对齐改动同时作用于 RV32/RV64；RV64 完整 batch 通过。
+- axcpu 目录重构保持 RV32/RV64 的公共 API 和 `current` 行为；两侧完整 batch 通过。
+- 单核跳过项均打印原因。
+
+## 检查清单
+
+- [x] RV32 单核 general batch 通过。
+- [x] RV64 完整 batch 通过。
+- [x] 两侧构建无 warning。
+- [x] `rustfmt` 通过。
+- [x] axcpu RISC-V 公用代码抽取。
+- [ ] `cargo xtask clippy` 受影响包（被 `bitmaps@3.2.1` 的未批准未来不兼容诊断阻断）。
+- [ ] RV32 SMP 稳定性。
+- [ ] StarryOS kernel RV32。
+- [ ] ESP32-S31 板级验证。
+- [ ] RV32 ktest。
+
