@@ -10,18 +10,18 @@ init。当前处于本阶段。
 | 项 | 状态 |
 |---|---|
 | 静态测试程序（静态 ELF32 init） | 完成：`rv32-initramfs` 1/1 |
-| 动态 musl `/bin/sh` | 未完成 |
-| RV32 动态重定位 | 未实现：`mm/loader.rs::apply_relocations` 仅 `target_arch = "riscv64"`，其他架构为空桩 |
-| RV32 musl rootfs/工具链 | 未配置：无 rv32 rootfs 镜像与动态 `/bin/sh` 用例 |
+| 动态 musl `/bin/sh` | 完成：`rv32-dynamic-shell` 1/1（BusyBox 1.38.0 + musl riscv32-sf） |
+| 内核侧 ELF32 重定位 | 未实现；动态用户态由 `PT_INTERP` 指定的 musl 链接器自行重定位，不依赖该路径 |
+| 动态用例资产 | 取自社区 Linux v0.11.0 rootfs，版本与哈希见用例 README |
 
 ## 当前状态
 
 | 项 | 状态 |
 |---|---|
 | Starry RV32 QEMU 构建 | 通过 |
-| `cargo xtask starry test qemu --arch riscv32 -c rv32-initramfs` | `1/1` 用例通过 |
-| 用户态 init | 静态 ELF32，进入用户态并输出 `STARRY_RV32_INIT_PASSED` |
-| 动态 musl `/bin/sh` | 未实现 |
+| `cargo xtask starry test qemu --arch riscv32` | `2/2` 用例通过 |
+| 用户态 init（静态） | 静态 ELF32，输出 `STARRY_RV32_INIT_PASSED` |
+| 用户态 shell（动态） | 动态 musl `/bin/sh` 执行脚本，输出 `STARRY_RV32_DYNAMIC_SH_PASSED` |
 | 实板 Starry | 属于阶段 4；板级镜像未内嵌用户态 init |
 
 运行签名：

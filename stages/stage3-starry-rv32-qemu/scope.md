@@ -9,28 +9,22 @@
 - `ShmidDs` time64 布局与 IPC_SET 时间语义；
 - 静态 ELF32 用户程序加载与 16 字节初始栈对齐；
 - `/chosen` initramfs 交接与 host initramfs 所有权转移；
-- 单个 QEMU 用例 `rv32-initramfs` 的成功契约。
+- 静态用例 `rv32-initramfs`：静态 ELF32 init 输出成功标记；
+- 动态用例 `rv32-dynamic-shell`：`#!/bin/sh` 脚本经动态 BusyBox（musl riscv32-sf）
+  执行并输出成功标记。
 
-## 未完成
+## 动态用户态机制
 
-### 动态 musl `/bin/sh`
+- 内核按 `PT_INTERP` 解析 `/lib/ld-musl-riscv32-sf.so.1`，映射主程序与解释器，
+  通过 auxv 提供 `AT_PHDR`/`AT_PHENT`/`AT_PHNUM`/`AT_ENTRY`/`AT_BASE`；
+- 主程序与解释器的相对/跳转重定位由 musl 链接器完成；
+- 内核侧 `apply_relocations` 仅用于无解释器的静态 PIE，目前只实现 riscv64；
+  ELF32 动态用例不依赖该路径。
 
-1. RV32 重定位
-   - `os/StarryOS/kernel/src/mm/loader.rs::apply_relocations` 仅对
-     `target_arch = "riscv64"` 实现，其他架构为空桩；
-   - 需要支持 ELF32 的 `R_RISCV_RELATIVE`、`R_RISCV_JUMP_SLOT` 与 32 位指针写入；
-   - 需要按 ELF32 程序头/动态段读取 `PT_DYNAMIC`、`DT_RELA`、`DT_JMPREL`。
-2. 动态用户态镜像
-   - 需要 rv32 musl 动态链接器与 busybox/`/bin/sh`；
-   - 需要 rv32 rootfs 或 initramfs 内容与对应的 QEMU 用例；
-   - 当前无 rv32 rootfs 镜像、无动态 `/bin/sh` 测试。
-3. 用例
-   - 在 QEMU `rv32-initramfs` 之外增加动态用户态用例，验证动态链接器启动与
-     `/bin/sh` 命令执行。
+## 未完成 / 未覆盖
 
-## 其他未覆盖
-
-- RV32 LTP/ABI 全量回归；
-- RV32 ktest；
-- RV32 SMP 与多 hart 用例；
+- ELF32 静态 PIE（无 `PT_INTERP`）的内核侧重定位未实现；A-6 不要求。
+- RV32 LTP/ABI 全量回归。
+- RV32 ktest。
+- RV32 SMP 与多 hart 用例。
 - 板级启动、CLIC 实际中断时间线、内嵌 initramfs、flash rootfs（阶段四）。

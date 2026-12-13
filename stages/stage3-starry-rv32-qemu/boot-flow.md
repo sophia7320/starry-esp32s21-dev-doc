@@ -38,3 +38,10 @@
 - 内核把初始栈压到 `USER_STACK_TOP_MAX` 之下，16 字节对齐；
 - 用户入口 `ip = 0x10000`，初始 `sp = 0x5fffff40`；
 - init 打印 `STARRY_RV32_INIT_PASSED` 后睡眠，测试成功契约匹配该字符串。
+
+`rv32-dynamic-shell` 用例：
+
+- `/init` 是 `#!/bin/sh` 脚本，shebang 解析为动态 `/bin/sh`（BusyBox 1.38.0）；
+- 内核读取 `/bin/sh` 的 `PT_INTERP`，把 musl 链接器映射到主程序之后的独立基址；
+- auxv 提供 `AT_PHDR`/`AT_PHENT`/`AT_PHNUM`/`AT_ENTRY`/`AT_BASE`，由 musl 完成重定位；
+- shell 执行脚本并输出 `STARRY_RV32_DYNAMIC_SH_PASSED`。

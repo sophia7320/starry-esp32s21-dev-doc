@@ -4,7 +4,7 @@
 > `feat/esp32s31-arceos-bringup`。
 >
 > 验收标准为 A-6：静态测试程序与动态 musl `/bin/sh` 均在 QEMU RV32 跑通。
-> 当前静态 init 已通过；动态 `/bin/sh` 未完成，本 PR 暂不提交。
+> 两项均已通过；PR 待提交。
 
 ## 背景
 
@@ -44,18 +44,19 @@
 - `parse_test_target` 接受 `riscv32`；QEMU 启动前把 initramfs/cmdline 降为
   `-initrd`/`-append`。
 - 用例 `rv32-initramfs`：静态 ELF32 init，成功输出 `STARRY_RV32_INIT_PASSED`。
+- 用例 `rv32-dynamic-shell`：`#!/bin/sh` 脚本经动态 BusyBox 1.38.0（musl riscv32-sf）
+  执行，成功输出 `STARRY_RV32_DYNAMIC_SH_PASSED`；解释器由 `PT_INTERP` 映射，
+  auxv 提供 `AT_PHDR`/`AT_ENTRY`/`AT_BASE`。
 
 ## 验证
 
 ```bash
-cargo xtask starry test qemu --arch riscv32 -c rv32-initramfs   # 1/1
-cargo xtask arceos build --preset esp32s31                      # 通过（阶段二回归）
+cargo xtask starry test qemu --arch riscv32   # 2/2
+cargo xtask arceos build --preset esp32s31    # 通过（阶段二回归）
 ```
 
-QEMU 日志：内核完成虚拟内存、设备与中断、调度器、pseudofs 与 `ax-net` 初始化后进入用户态，
-`ip=0x10000`、`sp=0x5fffff40`，init 输出成功标记。
-
-待补：动态 musl `/bin/sh` 用例需要先实现 RV32 动态重定位并准备 rv32 rootfs。
+QEMU 日志：内核完成虚拟内存、设备与中断、调度器、pseudofs 与 `ax-net` 初始化后进入用户态；
+静态 init 输出成功标记；动态 shell 经 musl 重定位后输出成功标记。
 
 ## 范围与限制
 

@@ -34,21 +34,38 @@
 4. 启动 QEMU，按 success/fail 正则判定；
 5. 释放临时 test-group rootfs。
 
-## 4. 验证结果
+## 4. 动态用件
+
+`test-suit/starryos/qemu/standard/rv32-dynamic-shell/`：
+
+| 文件 | 内容 |
+|---|---|
+| `qemu-riscv32.toml` | 成功匹配 `STARRY_RV32_DYNAMIC_SH_PASSED`，失败匹配 panic/`..._FAILED`，超时 60 s |
+| `host-initramfs.toml` | 以 `root/` 为 initramfs |
+| `root/init` | `#!/bin/sh` 脚本：打印成功标记后阻塞在 `read` |
+| `root/bin/sh`、`root/bin/busybox` | BusyBox 1.38.0，ELF32 PIE，动态链接 |
+| `root/lib/ld-musl-riscv32-sf.so.1` | musl riscv32-sf 链接器 |
+
+运行路径：内核解析脚本 shebang → 加载动态 `/bin/sh` 与 `PT_INTERP` 解释器 →
+auxv 提供 `AT_PHDR`/`AT_ENTRY`/`AT_BASE` → musl 完成重定位并执行脚本。
+
+## 5. 验证结果
 
 ```bash
-cargo xtask starry test qemu --arch riscv32 -c rv32-initramfs
+cargo xtask starry test qemu --arch riscv32
 ```
 
 ```text
 qemu
 └── qemu
+    ├── rv32-dynamic-shell
     └── rv32-initramfs
 ...
 Enter user space: ip=0x10000, sp=0x5fffff40
 STARRY_RV32_INIT_PASSED
-ok: rv32-initramfs
-result: 1/1 case(s) passed
+...
+STARRY_RV32_DYNAMIC_SH_PASSED
+result: 2/2 case(s) passed
 ```
 
 ## 5. 启动日志要点
