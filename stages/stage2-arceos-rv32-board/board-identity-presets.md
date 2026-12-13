@@ -45,25 +45,25 @@ dtc -I dts -O dtb \
 
 `scripts/axbuild/src/arceos/config/presets/esp32s31.rs`：
 
-| 字段 | `esp32s31` | `esp32s31-uspace` |
-|---|---|---|
-| `name` | `esp32s31` | `esp32s31-uspace` |
-| `common` | `ESP32S31`、`log = Info`、`max_cpu_num = 1` | 同左 |
-| `features` | 默认 | `ax-std/uspace` |
-| `package` | `arceos-helloworld` | `arceos-helloworld` |
-| `to_bin` | `false` | `false` |
-| `freestanding` | `true` | `true` |
-| `app_c` | `None` | `None` |
-| `SOMEBOOT_RISCV32_KERNEL_LOAD_PADDR` | `0x50000000` | `0x50000000` |
-| `SOMEBOOT_RISCV32_KERNEL_LOAD_VADDR` | — | `0xC0000000` |
-| `SOMEBOOT_RISCV32_PAGE_OFFSET` | — | `0x60000000` |
-| `SOMEBOOT_BUILTIN_DTB` | `components/ax-config/src/boards/esp32s31.dtb` | 同左 |
+| 字段 | 值 |
+|---|---|
+| `name` | `esp32s31` |
+| `common` | `ESP32S31`、`log = Info`、`max_cpu_num = 1` |
+| `features` | 默认（非 uspace） |
+| `package` | `arceos-helloworld` |
+| `to_bin` | `false` |
+| `freestanding` | `true` |
+| `app_c` | `None` |
+| `SOMEBOOT_RISCV32_KERNEL_LOAD_PADDR` | `0x50000000` |
+| `SOMEBOOT_BUILTIN_DTB` | `components/ax-config/src/boards/esp32s31.dtb` |
 
-预设经 `presets/mod.rs` 注册到 ArceOS 预设表；`--preset esp32s31` 选择第一个。
+预设经 `presets/mod.rs` 注册到 ArceOS 预设表；`--preset esp32s31` 选择该预设。
 
 非 uspace 构建在 `someboot/build.rs::prepare_riscv32` 中取
-`kernel_vaddr = kernel_paddr`、`page_offset = 0`，因此板级 ArceOS 是恒等映射；
-`esp32s31-uspace` 用于需要高位内核的用户态构建。
+`kernel_vaddr = kernel_paddr`、`page_offset = 0`，因此板级 ArceOS 是恒等映射。
+
+高位内核的 `esp32s31-uspace` 预设与 someboot 高位布局参数属于阶段 3 的 Starry 适配内容，
+见 `../stage3-starry-rv32-qemu/uspace-preset.md`。
 
 ## 4. 环境传递
 

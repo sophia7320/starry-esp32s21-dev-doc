@@ -1,6 +1,13 @@
 # feat(esp32s31): bring up ArceOS on the ESP32-S31 board
 
-> DRAFT：尚未提交 PR。来源分支 `feat/esp32s31-arceos-bringup`，基于阶段 1。
+- PR：https://github.com/sophia7320/tgoskits/pull/1
+- 目标分支：`feat/riscv32-qemu-bringup`
+- 来源分支：`feat/esp32s31-arceos-bringup`
+- 状态：`OPEN`、`UNKNOWN`
+- 权威来源：GitHub PR 描述（本文件与其同步）
+
+---
+
 
 ## 背景
 
@@ -18,8 +25,7 @@
 
 - `ax-config` 增加 `esp32s31` board 与 `esp32s31.dts/.dtb`。
 - ArceOS 预设 `esp32s31`：`paddr = 0x50000000`、内置 DTB，恒等映射（非 uspace）。
-- ArceOS 预设 `esp32s31-uspace`：`vaddr = 0xC0000000`、`PAGE_OFFSET = 0x60000000`、
-  `ax-std/uspace`。
+- 板级恒等映射由 someboot 的非 uspace 分支给出：`vaddr = paddr`、`page_offset = 0`。
 
 ### 内置 DTB
 
@@ -66,3 +72,4 @@ ArceOS banner、`Hello, world!`，无 `Unknown trap`。
 - CLIC 只路由 timer（5）与软件中断（1）。
 - `flush_icache_all` 仅为 `fence.i`，未实现 vendor I-cache 维护。
 - 单 hart；SMP 不支持。
+

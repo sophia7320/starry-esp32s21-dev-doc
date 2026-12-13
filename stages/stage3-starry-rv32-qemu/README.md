@@ -24,6 +24,7 @@ STARRY_RV32_INIT_PASSED
 | 文件 | 内容 |
 |---|---|
 | [boot-flow.md](boot-flow.md) | QEMU/someboot → Starry 内核 → init 的启动路径 |
+| [uspace-preset.md](uspace-preset.md) | 板级高位布局参数与 `esp32s31-uspace` 试验预设 |
 | [user-memory-layout.md](user-memory-layout.md) | 内核配置选择与 1.5 GiB 用户空间布局 |
 | [abi.md](abi.md) | time64/`*64` UAPI、旧编号 syscall、寄存器对参数、ShmidDs |
 | [elf-and-stack.md](elf-and-stack.md) | ELF32 加载、重定位范围、初始栈 16 字节对齐 |
