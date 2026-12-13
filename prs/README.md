@@ -17,3 +17,4 @@
 | [stage1-arceos-rv32-qemu.md](stage1-arceos-rv32-qemu.md) | ArceOS RV32 QEMU | 已提交，[rcore-os#3318](https://github.com/rcore-os/tgoskits/pull/3318) |
 | [stage2-arceos-rv32-board.md](stage2-arceos-rv32-board.md) | ArceOS RV32 ESP32-S31 板级 | 已提交，[rcore-os#3368](https://github.com/rcore-os/tgoskits/pull/3368) |
 | [stage3-starry-rv32-qemu.md](stage3-starry-rv32-qemu.md) | Starry RV32 QEMU | 已提交，[rcore-os#3375](https://github.com/rcore-os/tgoskits/pull/3375) |
+| [stage4-starry-rv32-board.md](stage4-starry-rv32-board.md) | Starry RV32 ESP32-S31 板级 | DRAFT，未提交 |

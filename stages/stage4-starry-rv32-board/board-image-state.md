@@ -19,13 +19,14 @@
 
 每个候选：解析路径 → 构建用户地址空间 → `load_user_app`；失败继续下一个。
 
-## 3. 失败条件
+## 3. 板级 initramfs
 
-板级预设 `fit_its = None`，没有 initramfs，也没有可用根文件系统：
+板级预设通过 `SOMEBOOT_BUILTIN_INITRAMFS` 内嵌 `scripts/esp32s31/initramfs.cpio`：
 
-- `/chosen/linux,initrd-start/end` 不存在 → `someboot::boot_payload` 无归档；
-- `somehal::host_initramfs` 无所有权可接管；
-- 根目录为空，全部候选 `resolve` 或 `load_user_app` 失败；
-- `entry.rs` panic：`No working init found among candidates`。
+- `someboot/build.rs` 把 cpio 编入镜像，生成 `OUT_DIR/builtin_initramfs.rs`；
+- riscv32 入口在固件未提供 initrd 时调用 `boot_payload::publish`，区间位于 KImage 保留区内；
+- `somehal::host_initramfs` 接管后，内核从 cpio 挂载根并查找 `/init`；
+- cpio 中的 `init` 为静态 ELF32，打印标记后保持阻塞。
 
-QEMU 的 `rv32-initramfs` 通过 `-initrd` 提供归档，因此可运行 init；板级缺少等价输入。
+构建产物已验证：镜像含 cpio、大小 4,972,868 B、span 满足 loader 约束。实板运行未验证；
+若归档未被接管，仍会走到 `No working init found among candidates`。此外，`fit_its = None`。

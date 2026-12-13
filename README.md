@@ -15,7 +15,7 @@ ArceOS RV32 QEMU → ArceOS RV32 ESP32-S31 板级 → Starry RV32 QEMU → Starr
 | 1 | [stage1-arceos-rv32-qemu/](stages/stage1-arceos-rv32-qemu/README.md) | 板无关 RV32：target、ax-atomic、axcpu、someboot/somehal、ArceOS QEMU | 完成并验证 |
 | 2 | [stage2-arceos-rv32-board/](stages/stage2-arceos-rv32-board/README.md) | ESP32-S31 板级：内置 DTB、CLIC、SBI console、ArceOS 预设、打包契约 | 完成并验证（构建） |
 | 3 | [stage3-starry-rv32-qemu/](stages/stage3-starry-rv32-qemu/README.md) | Starry RV32：32 位 ABI、QEMU 预设、静态/动态用户态 | 完成（A-6：静态 init + 动态 musl `/bin/sh`） |
-| 4 | [stage4-starry-rv32-board/](stages/stage4-starry-rv32-board/README.md) | Starry 板级启动、用户态 init、flash rootfs | 未开始 |
+| 4 | [stage4-starry-rv32-board/](stages/stage4-starry-rv32-board/README.md) | Starry 板级启动、用户态 init、flash rootfs | 进行中：内置 initramfs 与 5 MiB 分区，实板运行未验证 |
 
 各阶段 PR 文案见 [prs/](prs/README.md)：阶段 1 [rcore-os#3318](https://github.com/rcore-os/tgoskits/pull/3318)，
 阶段 2 [rcore-os#3368](https://github.com/rcore-os/tgoskits/pull/3368)，
@@ -51,7 +51,7 @@ flowchart LR
 
 | 项 | 值 |
 |---|---|
-| 内核分区 | `linux`，flash `0x210000`，大小 4 MiB |
+| 内核分区 | `linux`，flash `0x210000`，大小 5 MiB |
 | 清单 | 分区末 12 字节：`{magic 0x455A4953, image_size, crc32}`；CRC32 覆盖 `image_size` 字节，初值 0 |
 | 大小约束 | `image_size <= 分区大小 - 12`；清单必须最后写入 |
 | 拷贝地址 | `0x50000000` |
@@ -83,10 +83,10 @@ flowchart LR
 | phy_init | `0xF000` | 4 KiB |
 | opensbi | `0x10000` | 256 KiB（loader 只拷贝前 192 KiB） |
 | factory（loader） | `0x50000` | 1792 KiB |
-| linux（payload） | `0x210000` | 4 MiB |
-| linux manifest | `0x60F000` | 分区末 4 KiB |
-| rootfs | `0x610000` | 8 MiB |
-| data | `0xE10000` | 1984 KiB |
+| linux（payload） | `0x210000` | 5 MiB |
+| linux manifest | `0x70F000` | 分区末 4 KiB |
+| rootfs | `0x710000` | 8 MiB |
+| data | `0xF10000` | 960 KiB |
 
 ### 物理内存保留
 

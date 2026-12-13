@@ -1,6 +1,6 @@
 # 需要实现的语义变更
 
-## 1. 板级用户态镜像
+## 1. 板级用户态镜像（已实现静态 init）
 
 目标：板级镜像自带 rootfs 与 `/init`，内核启动后能选中并执行。
 
@@ -43,7 +43,7 @@
 
 ## 5. 打包与烧写
 
-- 按 `global-data.md` 的契约生成 Image 与清单：内核 `0x210000`，清单 `0x60F000`（最后写）；
-- `linux` 分区 4 MiB，镜像必须满足大小与 span 约束；
+- 按 `global-data.md` 的契约生成 Image 与清单：内核 `0x210000`，清单 `0x70F000`（最后写）；
+- `linux` 分区 5 MiB（`scripts/esp32s31/partition-table.csv`），镜像必须满足大小与 span 约束；
 - 仓库内无 tgoskits 侧打包脚本；`demo/pack.py` 可作为清单与偏移的参考实现；
 - 烧写使用 `espflash`（参数见 `global-data.md`）。

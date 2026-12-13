@@ -11,7 +11,7 @@
 | `SOMEBOOT_RISCV32_KERNEL_LOAD_VADDR` | `0xC000_0000` |
 | `SOMEBOOT_RISCV32_PAGE_OFFSET` | `0x6000_0000` |
 | `SOMEBOOT_BUILTIN_DTB` | `components/ax-config/src/boards/esp32s31.dtb` |
-| `fit_its` | `None`（无自带 initramfs） |
+| `fit_its` | `None`（不使用 FIT 打包） |
 
 产物：`target/riscv32imac-unknown-none-elf/release/starryos` 与 `starryos.bin`
 （`rust-objcopy -O binary`）。
@@ -36,6 +36,6 @@
 
 ## 尺寸约束
 
-`linux` 分区 4 MiB，可用载荷 = 4 MiB − 12 B。默认 `opt-level=3` 的 StarryOS 产物超出上限，
+`linux` 分区 5 MiB（`scripts/esp32s31/partition-table.csv`），可用载荷 = 5 MiB − 12 B。默认 `opt-level=3` 的 StarryOS 产物超出上限，
 因此板级预设固定 `-Copt-level=z`。镜像仍须满足 Image 头的 span 约束
 （`0x50000000 + span <= 0x50E80000`）。

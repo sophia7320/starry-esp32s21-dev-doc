@@ -1,0 +1,44 @@
+# feat(esp32s31): boot StarryOS RV32 from a built-in initramfs
+
+> DRAFT：尚未提交 PR。来源分支 `feat/starry-rv32-board`，基于阶段三分支。
+
+## 背景
+
+阶段三的 Starry RV32 内核可在 QEMU 上运行静态与动态用户态，但板级镜像没有 initramfs，
+内核启动后在 init 查找处 panic。板级需要自带用户态镜像，并解决内核体积与 4 MiB
+`linux` 分区的冲突。
+
+## 方案
+
+### 内置 initramfs
+
+- `someboot/build.rs` 增加 `SOMEBOOT_BUILTIN_INITRAMFS`，生成 `OUT_DIR/builtin_initramfs.rs`；
+- `arch/riscv/addrspace.rs` 引入该静态量；
+- riscv32 入口在固件未提供 initrd 时调用 `boot_payload::publish`，区间位于 KImage 保留区内，
+  在 MMU 切换前以物理地址发布；
+- 板级预设指向 `scripts/esp32s31/initramfs.cpio`（静态 ELF32 init）。
+
+### 分区与镜像
+
+- `linux` 分区扩展为 5 MiB，清单移至 `0x70F000`；
+- `rootfs` 移至 `0x710000`，`data` 缩为 960 KiB（`0xF10000`）；
+- 分区表以 CSV + 二进制提交在 `scripts/esp32s31/`，由 `espflash` 写入 `0x8000`；
+- 镜像使用 `-Copt-level=z`，产物 4,972,868 B，满足 5 MiB 载荷与 span 约束。
+
+## 验证
+
+```bash
+cargo xtask starry build --preset esp32s31      # 通过；镜像含 cpio
+cargo xtask arceos build --preset esp32s31      # 通过（someboot 空内嵌）
+cargo xtask arceos test qemu --arch riscv32 -g rust   # 6/6
+cargo xtask arceos test qemu --arch riscv64 -g rust   # 6/6
+cargo xtask starry test qemu --arch riscv32           # 2/2
+```
+
+## 范围与限制
+
+- 实板启动未验证（无硬件与串口）。
+- 板级使用静态 init；动态 musl `/bin/sh` 在板级尚未打包。
+- 线程容量仍为默认 4096，板级内存预算未收口。
+- flash rootfs（squashfs/UBIFS）未实现。
+- 分区表变更需要重新烧写分区表并把厂商 rootfs 移动到 `0x710000`。

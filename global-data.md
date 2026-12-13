@@ -64,10 +64,10 @@ StarryOS 板级布局：
 | phy_init | `0xF000` | 4 KiB |
 | opensbi | `0x10000` | 256 KiB（loader 只拷贝前 192 KiB） |
 | factory（loader） | `0x50000` | 1792 KiB |
-| linux（payload） | `0x210000` | 4 MiB |
-| linux manifest | `0x60F000` | 分区末 4 KiB |
-| rootfs | `0x610000` | 8 MiB |
-| data | `0xE10000` | 1984 KiB |
+| linux（payload） | `0x210000` | 5 MiB |
+| linux manifest | `0x70F000` | 分区末 4 KiB |
+| rootfs | `0x710000` | 8 MiB |
+| data | `0xF10000` | 960 KiB |
 
 ## 5. Loader 载荷契约
 
@@ -76,7 +76,7 @@ StarryOS 板级布局：
 | 内核拷贝地址 | `0x50000000` |
 | 头 magic | `0x30 = "RISCV\0\0\0"`，`0x38 = 0x05435352` |
 | 内存跨度 | `u64 @ 0x10`；要求 `image_size <= span` 且 `0x50000000 + span <= 0x50E80000` |
-| 清单位置 | `linux` 分区末 12 B（`0x60F000 + 0xFF4`） |
+| 清单位置 | `linux` 分区末 12 B（`0x70F000 + 0xFF4`） |
 | 清单格式 | `{magic 0x455A4953, image_size, crc32}`；CRC32 覆盖 `image_size` 字节，初值 0 |
 
 ## 6. 写入条目
@@ -89,8 +89,8 @@ StarryOS 板级布局：
 | `0x10000` | `opensbi.bin` | 仅整包 |
 | `0x50000` | `s31-linux-loader.bin` | 仅整包 |
 | `0x210000` | `Image` | 常规内核更新 |
-| `0x60F000` | `linux.size` | 必须最后写入 |
-| `0x610000` | `rootfs.squashfs` | 仅整包 |
+| `0x70F000` | `linux.size` | 必须最后写入 |
+| `0x710000` | `rootfs.squashfs` | 仅整包 |
 
 ## 7. 社区 Linux 发布数据
 

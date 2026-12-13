@@ -7,9 +7,9 @@
 
 | 项 | 状态 |
 |---|---|
-| Starry 板级预设构建 | 通过（`cargo xtask starry build --preset esp32s31`） |
-| 板级镜像内嵌用户态 init | 未实现 |
-| 实板 Starry 启动 | 未验证 |
+| Starry 板级预设构建 | 通过（含内置 initramfs，镜像 4,972,868 B） |
+| 板级镜像内嵌用户态 init | 已实现（静态 ELF32 init，cpio） |
+| 实板 Starry 启动 | 未验证（无硬件） |
 | flash rootfs | 未实现 |
 
 阶段 3 的内核已在 QEMU 上运行用户态 init；板级差异集中在中断、内存预算、用户态镜像来源与
