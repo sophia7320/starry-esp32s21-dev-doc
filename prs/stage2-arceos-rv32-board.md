@@ -1,12 +1,14 @@
 # feat(esp32s31): bring up ArceOS on the ESP32-S31 board
 
-- PR：https://github.com/sophia7320/tgoskits/pull/1
-- 目标分支：`feat/riscv32-qemu-bringup`
+- PR：https://github.com/rcore-os/tgoskits/pull/3368
+- 目标分支：`dev`
 - 来源分支：`feat/esp32s31-arceos-bringup`
-- 状态：`OPEN`、`UNKNOWN`
+- 状态：`OPEN`、`MERGEABLE`
 - 权威来源：GitHub PR 描述（本文件与其同步）
 
 ---
+
+> 基于 #3318（`feat/riscv32-qemu-bringup`）。合并顺序：先 #3318，再本 PR；#3318 合并后本 PR 的 diff 只包含阶段二改动。
 
 
 ## 背景
