@@ -23,10 +23,11 @@ STARRY_RV32_INIT_PASSED
 
 | 文件 | 内容 |
 |---|---|
+| [boot-flow.md](boot-flow.md) | QEMU/someboot → Starry 内核 → init 的启动路径 |
 | [user-memory-layout.md](user-memory-layout.md) | 内核配置选择与 1.5 GiB 用户空间布局 |
 | [abi.md](abi.md) | time64/`*64` UAPI、旧编号 syscall、寄存器对参数、ShmidDs |
 | [elf-and-stack.md](elf-and-stack.md) | ELF32 加载、重定位范围、初始栈 16 字节对齐 |
-| [atomics-scheduling.md](atomics-scheduling.md) | ax_atomic 使用与单核调度配置 |
+| [atomics-scheduling.md](atomics-scheduling.md) | ax_atomic 使用、线程容量与单核调度 |
 | [qemu-preset.md](qemu-preset.md) | `qemu-riscv32` 预设与启动参数降级 |
 | [qemu-test.md](qemu-test.md) | `rv32-initramfs` 用例与验证结果 |
 | [scope.md](scope.md) | 本阶段覆盖范围与未覆盖项 |

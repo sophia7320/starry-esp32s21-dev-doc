@@ -20,8 +20,9 @@ PSRAM `50000000` 映射、`Enabling MMU`、ArceOS banner、`Hello, world!`，之
 
 | 文件 | 内容 |
 |---|---|
+| [boot-flow.md](boot-flow.md) | loader → OpenSBI → someboot → ArceOS 的逐步流程与检查 |
 | [board-identity-presets.md](board-identity-presets.md) | 板级身份、DTB 资产、ArceOS 预设与地址参数 |
-| [builtin-dtb.md](builtin-dtb.md) | 内置 DTB 的嵌入、选择与兼容区间查询 |
+| [builtin-dtb.md](builtin-dtb.md) | 内置 DTB 的嵌入、选择、保存与兼容区间查询 |
 | [clic.md](clic.md) | CLIC 窗口、ack、输入使能、陷阱解码与板级接线 |
 | [console-timer.md](console-timer.md) | SBI 控制台、定时器、CLIC 输入路由 |
 | [image-flash.md](image-flash.md) | Image 头、清单、烧写偏移与约束 |

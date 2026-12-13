@@ -1,22 +1,62 @@
 # QEMU 用例与验证
 
-## 用例
+## 1. 用例资产
 
 `test-suit/starryos/qemu/standard/rv32-initramfs/`：
 
-| 文件 | 语义 |
+| 文件 | 内容 |
 |---|---|
-| `qemu-riscv32.toml` | `-machine virt -cpu rv32 -m 256M -smp 1`；失败匹配 `panic`、`STARRY_RV32_INIT_FAILED`；成功匹配 `STARRY_RV32_INIT_PASSED`；超时 60 s |
-| `host-initramfs.toml` | 以 `root/` 为 initramfs 内容 |
-| `root/init` | 静态 ELF32；打印 `STARRY_RV32_INIT_PASSED` 后睡眠 |
+| `qemu-riscv32.toml` | QEMU 参数、成功/失败匹配、超时 |
+| `host-initramfs.toml` | `source = "test-suit/starryos/qemu/standard/rv32-initramfs/root"` |
+| `root/init` | 静态 ELF32 用户程序 |
 
-`test/normal/starry/qemu_discovery.rs` 将 `TARGET_RISCV32` 加入支持的 Starry QEMU 目标。
+`qemu-riscv32.toml`：
 
-## 验证
+| 项 | 值 |
+|---|---|
+| 机器 | `-machine virt -cpu rv32 -m 256M -smp 1` |
+| 控制台 | `-nographic -serial mon:stdio` |
+| 失败匹配 | `(?i)\bpanic(?:ked)?\b`、`STARRY_RV32_INIT_FAILED` |
+| 成功匹配 | `STARRY_RV32_INIT_PASSED` |
+| 超时 | 60 s |
+
+## 2. init 程序
+
+- 静态 ELF32，不依赖动态链接与 rv32 重定位；
+- 启动后打印 `STARRY_RV32_INIT_PASSED`，随后睡眠保持进程存活；
+- 若加载/执行失败，失败字符串或 panic 触发测试失败。
+
+## 3. 运行路径
+
+1. `parse_test_target` 接受 `riscv32`，选择 `TARGET_RISCV32` 与 `qemu-riscv32` 预设；
+2. 构建目标为 `scripts/targets/bare/riscv32imac-unknown-none-elf.json`；
+3. 准备 host initramfs，调用 `apply_riscv32_direct_boot_args` 降级启动参数；
+4. 启动 QEMU，按 success/fail 正则判定；
+5. 释放临时 test-group rootfs。
+
+## 4. 验证结果
 
 ```bash
 cargo xtask starry test qemu --arch riscv32 -c rv32-initramfs
 ```
 
-结果：`1/1 case(s) passed`。启动日志显示内核完成虚拟内存、设备与中断、调度器、
-ramfs/proc/sysfs、`ax-net` 初始化后进入用户态，init 输出成功标记。
+```text
+qemu
+└── qemu
+    └── rv32-initramfs
+...
+Enter user space: ip=0x10000, sp=0x5fffff40
+STARRY_RV32_INIT_PASSED
+ok: rv32-initramfs
+result: 1/1 case(s) passed
+```
+
+## 5. 启动日志要点
+
+- 虚拟内存管理、MMU 与 aspace 初始化完成；
+- 设备与中断、调度器初始化完成；
+- ramfs/proc/sysfs/debugfs/devtmpfs/mqueue 挂载完成；
+- `ax-net` 初始化并创建 `lo`；
+- alarm task 初始化；
+- 进入用户态 `ip=0x10000`、`sp=0x5fffff40`；
+- init 输出成功标记。

@@ -1,19 +1,72 @@
 # 镜像与烧写契约
 
-内核产物的 RISC-V Image 头由 someboot 链接/入口布置提供；烧写要求：
+## 1. Image 头
+
+someboot RV32 的 `.head.text` 提供标准 RISC-V Image 头：
+
+| 偏移 | 字段 | 板级值 |
+|---|---|---|
+| `0x00` | `code0` | `auipc t0, %pcrel_hi(kernel_entry)` |
+| `0x04` | `code1` | `jalr zero, %pcrel_lo(...)` |
+| `0x08` | `text_offset` | `0` |
+| `0x10` | `image_size` | `__kernel_load_end - _head` |
+| `0x18` | `flags` | `0` |
+| `0x20` | `version` | `2` |
+| `0x24` | reserved | `0` |
+| `0x28` | reserved | `0` |
+| `0x30` | `magic` | `0x005643534952`（`"RISCV\0\0\0"`） |
+| `0x38` | `magic2` | `0x05435352` |
+| `0x3c` | reserved | `0` |
+
+## 2. 清单
 
 | 项 | 值 |
 |---|---|
-| 内核写入地址 | flash `0x210000`（4 MiB `linux` 分区） |
-| 清单写入地址 | flash `0x60F000`（分区末 4 KiB，末 12 字节为清单） |
-| 清单 | `{magic 0x455A4953, image_size, crc32}`，CRC32 覆盖 `image_size` 字节，初值 0 |
-| 头校验 | `0x38 = 0x05435352`；`u64 @ 0x10` 为内存跨度 |
-| 写入顺序 | 先写 Image，最后写清单 |
+| 位置 | `linux` 分区末 12 字节（`0x60F000 + 0xFF4`） |
+| 结构 | `struct { u32 magic; u32 image_size; u32 image_crc32; }`（小端） |
+| magic | `0x455A4953`（`"SIZE"`） |
+| CRC | `esp_rom_crc32_le(0, image, image_size)`，覆盖 `image_size` 字节 |
 
-```bash
-espflash write-bin -c esp32s31 -p PORT -B 921600 0x210000 Image
-espflash write-bin -c esp32s31 -p PORT -B 921600 0x60F000 linux.size
-```
+## 3. loader 校验
 
-仓库内 `demo/pack.py` 生成 demo 的 `Image` 与 `linux.size`（同一清单格式与偏移）；
-`tgoskits` 侧不提供独立的打包脚本，板级镜像由构建产物按上述契约封装。
+1. 读取分区末 12 字节并校验 magic；
+2. `image_size >= 0x3c` 且 `image_size <= part->size - 12`；
+3. 按 `image_size` 拷贝到 `0x50000000`；
+4. 校验 CRC32；
+5. 校验 `0x38` magic2；
+6. 读取 `u64 @ 0x10` 的 span：`span >= image_size` 且
+   `0x50000000 + span <= 0x50E80000`。
+
+任一失败 loader 中止，不启动 OpenSBI 之后的流程。
+
+## 4. 写入位置
+
+| 地址 | 产物 | 说明 |
+|---|---|---|
+| `0x210000` | `Image` | 4 MiB `linux` 分区 |
+| `0x60F000` | `linux.size` | 分区末 4 KiB，最后写入 |
+
+完整发布包还包含 bootloader（`0x2000`）、分区表（`0x8000`）、OpenSBI（`0x10000`）、
+loader（`0x50000`）与 rootfs（`0x610000`）；具体数据见 `global-data.md`。
+
+## 5. 尺寸约束
+
+`linux` 分区 4 MiB，可用载荷 = 4 MiB − 12 B。StarryOS 默认 `opt-level=3` 产物超出该上限，
+板级预设因此使用 `-Copt-level=z`。ArceOS hello 构建不触发该限制。
+
+## 6. 打包
+
+- `someboot` 入口与链接脚本决定 Image 头与镜像末尾；
+- 清单由构建产物计算 CRC32 后写入 `linux.size`；
+- `demo/pack.py` 是同一契约的参考实现（`PART_SIZE = 0x400000`、
+  `FLASH_MANIFEST = 0x60F000`）；
+- `tgoskits` 侧不提供独立打包脚本，构建后按上述偏移与清单格式封装。
+
+## 7. 刷写
+
+工具与命令见 `global-data.md`（espflash 4.7.0，`-c esp32s31`、`-B 921600`）。
+约束：
+
+- 清单必须最后写入；
+- 仅更新内核时不动 bootloader、OpenSBI、loader、rootfs、data；
+- 修改分区表时先写 `partition-table.bin`（`0x8000`）。

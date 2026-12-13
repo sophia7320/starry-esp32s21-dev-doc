@@ -1,21 +1,49 @@
 # 需要实现的语义变更
 
-1. 板级用户态镜像
-   - 在板级镜像中内嵌 RV32 initramfs（静态 ELF32 `/init`），并在启动时把其位置传给内核
-     （内嵌到内核镜像或由 someboot 写入 FDT `/chosen` 的 initrd 属性）。
-   - 用户 ELF 约束不变：RV32 重定位未实现，init 必须是静态 `ET_EXEC`。
-2. 内存预算
-   - 板级可用 RAM 约 14.5 MiB；`DEFAULT_THREAD_CAPACITY = 4096` 是全局默认值，板级没有覆盖。
-   - 需要在板级配置中给出线程容量/栈预算，避免启动期堆耗尽。
-3. 中断与控制台
-   - 维持阶段 2 的约束：SBI DBCN 控制台、CLIC timer（输入 5）、软件中断（输入 1），
-     其他 CLIC 输入 ack 后忽略；UART0 驱动与 UART 中断路由未实现。
-   - I-cache 维护仍为 `fence.i`；不修改该行为则用户态代码加载依赖该指令的语义。
-4. Flash rootfs（可延后）
-   - 读取 `rootfs`（squashfs）与 `data`（UBIFS）需要 hart0 mailbox（ESP-Hosted shm flash）
-     与 MTD/文件系统支持；当前未实现。
-   - 首版板级启动以 initramfs 为目标，不写 `rootfs`/`data` 分区。
-5. 打包与烧写
-   - 按 README 的 loader 契约生成 Image 与清单：内核写 `0x210000`，清单写 `0x60F000`
-     （最后写）。
-   - 仓库内没有 tgoskits 侧的板级打包脚本；`demo/pack.py` 可作为清单格式与偏移的参考实现。
+## 1. 板级用户态镜像
+
+目标：板级镜像自带 rootfs 与 `/init`，内核启动后能选中并执行。
+
+可选实现路径：
+
+1. 内核镜像内嵌 cpio
+   - 在 someboot/链接布局中放入 initramfs 段，记录起止地址；
+   - 在 FDT `/chosen` 写入 `linux,initrd-start`/`linux,initrd-end`（必须是物理地址且位于
+     memory 节点范围内）；
+   - `fdt/memory.rs::initramfs_from_fdt` 会把该区间标记为 Reserved 并发布到
+     `boot_payload`；
+   - `somehal::host_initramfs::initialize` 接管后，Starry 挂载层读取归档。
+2. 独立 flash 分区
+   - 需要读取 `rootfs`（squashfs）或 `data`（UBIFS），依赖 hart0 mailbox/MTD，见第 4 项；
+   - 首版板级启动以方案 1 为目标。
+
+用户 ELF 约束：RV32 未实现重定位，`/init` 必须是静态 `ET_EXEC`（ELF32）。
+
+## 2. 内存预算
+
+- 板级可用 RAM 约 14.5 MiB（`0x50000000..0x50E78000` 扣除内核镜像与保留区）；
+- `DEFAULT_THREAD_CAPACITY = 4096`；`RuntimeConfig::with_thread_capacity` 提供覆盖入口，
+  但当前没有调用方；
+- 需要在板级构建/启动路径选择较小容量并验证启动期堆不耗尽；
+- 内核栈 `KERNEL_STACK_SIZE = 0x40000`、用户栈 8 MiB 都是上限值，实际使用按需分配。
+
+## 3. 中断与控制台
+
+- 维持阶段 2 约束：SBI DBCN 控制台、CLIC timer（5）、软件中断（1）；
+- 其他 CLIC 输入 ack 后忽略；UART0 驱动与 UART 中断路由未实现；
+- `flush_icache_all` 仅为 `fence.i`；若用户态代码加载需要 vendor I-cache 维护，需新增
+  对应调用。
+
+## 4. Flash rootfs
+
+- 读取 `rootfs`（squashfs）与 `data`（UBIFS）需要：
+  - hart0 mailbox 协议（ESP-Hosted shm flash）；
+  - MTD 层与 squashfs/UBIFS 支持；
+- 当前未实现；首版板级启动不写 `rootfs`/`data` 分区。
+
+## 5. 打包与烧写
+
+- 按 `global-data.md` 的契约生成 Image 与清单：内核 `0x210000`，清单 `0x60F000`（最后写）；
+- `linux` 分区 4 MiB，镜像必须满足大小与 span 约束；
+- 仓库内无 tgoskits 侧打包脚本；`demo/pack.py` 可作为清单与偏移的参考实现；
+- 烧写使用 `espflash`（参数见 `global-data.md`）。
