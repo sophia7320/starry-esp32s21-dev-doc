@@ -17,9 +17,9 @@ ArceOS RV32 QEMU → ArceOS RV32 ESP32-S31 板级 → Starry RV32 QEMU → Starr
 | 3 | [stage3-starry-rv32-qemu/](stages/stage3-starry-rv32-qemu/README.md) | Starry RV32：32 位 ABI、QEMU 预设、静态/动态用户态 | 完成（A-6：静态 init + 动态 musl `/bin/sh`） |
 | 4 | [stage4-starry-rv32-board/](stages/stage4-starry-rv32-board/README.md) | Starry 板级启动、用户态 init、flash rootfs | 未开始 |
 
-各阶段 PR 文案见 [prs/](prs/README.md)：阶段 1 已提交（[rcore-os#3318](https://github.com/rcore-os/tgoskits/pull/3318)），
-阶段 2 已提交（[rcore-os#3368](https://github.com/rcore-os/tgoskits/pull/3368)），
-阶段 3 为 DRAFT（A-6 已通过，待提交）。
+各阶段 PR 文案见 [prs/](prs/README.md)：阶段 1 [rcore-os#3318](https://github.com/rcore-os/tgoskits/pull/3318)，
+阶段 2 [rcore-os#3368](https://github.com/rcore-os/tgoskits/pull/3368)，
+阶段 3 [rcore-os#3375](https://github.com/rcore-os/tgoskits/pull/3375)；均按堆叠顺序合并。
 
 ## 仓库与分支
 

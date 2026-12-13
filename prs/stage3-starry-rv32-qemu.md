@@ -1,10 +1,14 @@
 # feat(starry): bring up StarryOS RV32 on QEMU
 
-> DRAFT：尚未提交 PR。来源分支 `feat/starry-rv32-qemu`，基于阶段二分支
-> `feat/esp32s31-arceos-bringup`。
->
-> 验收标准为 A-6：静态测试程序与动态 musl `/bin/sh` 均在 QEMU RV32 跑通。
-> 两项均已通过；PR 待提交。
+- PR：https://github.com/rcore-os/tgoskits/pull/3375
+- 目标分支：`dev`
+- 来源分支：`feat/starry-rv32-qemu`
+- 状态：`OPEN`、`MERGEABLE`
+- 权威来源：GitHub PR 描述（本文件与其同步）
+
+---
+
+> 堆叠关系：基于 #3318（阶段一）与 #3368（阶段二）。合并顺序 #3318 → #3368 → 本 PR；前两者合并后本 PR 的 diff 只包含阶段三改动。
 
 ## 背景
 
@@ -64,3 +68,4 @@ QEMU 日志：内核完成虚拟内存、设备与中断、调度器、pseudofs 
 - 单 hart；RV32 SMP 未启用。
 - RV32 重定位未实现，用户程序必须是静态 `ET_EXEC`。
 - 板级 Starry 启动（内嵌 initramfs、CLIC 时间线、flash rootfs）属于阶段四。
+
