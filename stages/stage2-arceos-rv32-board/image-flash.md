@@ -70,3 +70,18 @@ loader（`0x50000`）与 rootfs（`0x710000`）；具体数据见 `global-data.m
 - 清单必须最后写入；
 - 仅更新内核时不动 bootloader、OpenSBI、loader、rootfs、data；
 - 修改分区表时先写 `partition-table.bin`（`0x8000`）。
+
+## 8. 构建后打包（预设驱动）
+
+`axbuild` 在构建成功后执行预设环境 `AXBUILD_POST_BUILD` 指向的脚本：
+
+- `scripts/esp32s31/pack.py`：objcopy 生成 `Image`，校验 RISC-V Image 头（`0x30`/`0x38`）、
+  内存跨度与分区容量，写入 4096 字节 `linux.size`（末 12 字节清单）；
+- 输出目录由 `ESP32S31_OUT_SUBDIR` 指定（ArceOS 为 `target/esp32s31-arceos`）；
+- `ESP32S31_PARTITION_SIZE` 由预设给出（阶段二为 `0x400000`）。
+
+```bash
+cargo xtask arceos build --preset esp32s31
+# target/esp32s31-arceos/Image
+# target/esp32s31-arceos/linux.size  -> flash 0x60F000
+```

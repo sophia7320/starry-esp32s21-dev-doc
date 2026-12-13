@@ -12,6 +12,7 @@
 | `SOMEBOOT_RISCV32_PAGE_OFFSET` | `0x6000_0000` |
 | `SOMEBOOT_BUILTIN_DTB` | `components/ax-config/src/boards/esp32s31.dtb` |
 | `fit_its` | `None`（不使用 FIT 打包） |
+| 构建后打包 | `AXBUILD_POST_BUILD=scripts/esp32s31/pack.py`，分区 `0x500000`，输出 `target/esp32s31-starry/` |
 
 产物：`target/riscv32imac-unknown-none-elf/release/starryos` 与 `starryos.bin`
 （`rust-objcopy -O binary`）。

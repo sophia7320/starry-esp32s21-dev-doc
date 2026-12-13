@@ -75,3 +75,13 @@ ArceOS banner、`Hello, world!`，无 `Unknown trap`。
 - `flush_icache_all` 仅为 `fence.i`，未实现 vendor I-cache 维护。
 - 单 hart；SMP 不支持。
 
+
+## 构建后打包
+
+- `axbuild` 支持预设驱动的构建后钩子：预设环境 `AXBUILD_POST_BUILD` 指向 `scripts/esp32s31/pack.py`。
+- `cargo xtask arceos build --preset esp32s31` 构建后自动生成 `target/esp32s31-arceos/Image` 与 `linux.size`：
+  - 校验 RISC-V Image 头（`0x30`/`0x38`）与内存跨度；
+  - 校验镜像不超过 `linux` 分区载荷；
+  - 清单为 4096 字节，末 12 字节写 `{magic 0x455A4953, image_size, crc32}`；
+- 写入顺序：内核 `0x210000`，清单 `0x60F000`（最后写入）。
+

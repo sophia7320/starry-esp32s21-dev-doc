@@ -45,5 +45,5 @@
 
 - 按 `global-data.md` 的契约生成 Image 与清单：内核 `0x210000`，清单 `0x70F000`（最后写）；
 - `linux` 分区 5 MiB（`scripts/esp32s31/partition-table.csv`），镜像必须满足大小与 span 约束；
-- 仓库内无 tgoskits 侧打包脚本；`demo/pack.py` 可作为清单与偏移的参考实现；
+- 预设已启用 `AXBUILD_POST_BUILD=scripts/esp32s31/pack.py`：构建后自动生成 `Image` 与 `linux.size`；
 - 烧写使用 `espflash`（参数见 `global-data.md`）。

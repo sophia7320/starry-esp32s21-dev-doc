@@ -25,10 +25,17 @@
 - 分区表以 CSV + 二进制提交在 `scripts/esp32s31/`，由 `espflash` 写入 `0x8000`；
 - 镜像使用 `-Copt-level=z`，产物 4,972,868 B，满足 5 MiB 载荷与 span 约束。
 
+### 构建后打包
+
+- 预设环境 `AXBUILD_POST_BUILD=scripts/esp32s31/pack.py`；
+- 构建后自动生成 `target/esp32s31-starry/Image` 与 `linux.size`，校验镜像头、span、
+  5 MiB 分区容量与清单 CRC32；
+- 写入位置：内核 `0x210000`，清单 `0x70F000`（最后写入）。
+
 ## 验证
 
 ```bash
-cargo xtask starry build --preset esp32s31      # 通过；镜像含 cpio
+cargo xtask starry build --preset esp32s31      # 通过；产出 Image 4,972,868 B + linux.size
 cargo xtask arceos build --preset esp32s31      # 通过（someboot 空内嵌）
 cargo xtask arceos test qemu --arch riscv32 -g rust   # 6/6
 cargo xtask arceos test qemu --arch riscv64 -g rust   # 6/6
