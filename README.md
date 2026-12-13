@@ -4,6 +4,8 @@
 ArceOS RV32 QEMU → ArceOS RV32 ESP32-S31 板级 → Starry RV32 QEMU → Starry RV32 板级。
 文档只陈述当前代码状态、平台约束和验证结果，不记录变更过程。
 
+文档书写规范见 [DOCUMENTATION.md](DOCUMENTATION.md)。
+
 ## 当前阶段
 
 阶段 3（Starry RV32 QEMU）。阶段 1、2 的代码与验证成立；阶段 4 未开始。
