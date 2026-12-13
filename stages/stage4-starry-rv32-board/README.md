@@ -9,9 +9,10 @@
 |---|---|
 | Starry 板级预设构建 | 通过；产出 `target/esp32s31-starry/{Image,linux.size}`（4,972,868 B） |
 | 板级镜像内嵌用户态 init | 已实现（静态 ELF32 init，cpio，构建期校验） |
-| 实板 Starry 启动 | 进行中：initramfs 解包通过；网络执行器 spawn 的 `NoMemory` 已修复，待复验 |
+| 实板 Starry 启动 | 进行中：initramfs 与内存预算已通过；控制台 tty 回退已实现，待复验 |
 | 板级内存预算 | 内核启动后堆 9.16 MiB；`AX_TASK_THREAD_CAPACITY=512` |
 | 板级低内存 QEMU 回归 | `rv32-lowmem` 通过（32 MiB 内存，8.71 MiB 堆） |
+| 板级控制台 | 无 runtime serial 时把 `/dev/console` 绑定到 HAL console（输出可用，无输入） |
 | flash rootfs | 未实现 |
 
 阶段 3 的内核已在 QEMU 上运行用户态 init；板级差异集中在中断、内存预算、用户态镜像来源与

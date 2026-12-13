@@ -26,6 +26,12 @@
 - 分区表以 CSV + 二进制提交在 `scripts/esp32s31/`，由 `espflash` 写入 `0x8000`；
 - 镜像使用 `-Copt-level=z`，产物 4,972,868 B，满足 5 MiB 载荷与 span 约束。
 
+### 控制台
+
+- 板级无 runtime serial，`/dev/console` 无法打开，`add_stdio` 以 `Vfs(NoSuchDevice)` panic；
+- 注册表为空时注册输出-only `ttyS0`：写走 HAL console，输入为永不就绪的 poll 源；
+- 有 runtime serial 的平台保持原行为，QEMU 用例覆盖该路径。
+
 ### 板级内存预算
 
 - 板级 SRAM 16 MiB，内核启动后堆约 9.16 MiB；默认 4096 线程容量会在启动末期耗尽堆；

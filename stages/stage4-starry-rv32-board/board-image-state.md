@@ -44,3 +44,15 @@ entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。�
   默认（未设置）仍为 4096。
 
 `rv32-lowmem` 作为该内存预算的回归用例保留在 `test-suit/starryos/qemu/rv32-lowmem/`。
+
+## 5. 控制台 tty
+
+板级只有固件控制台（SBI DBCN），没有 runtime serial 设备；`serial` 注册表为空时，
+`/dev/console` 没有可绑定的 tty，`entry::add_stdio` 会以 `Vfs(NoSuchDevice)` panic。
+
+Starry 现提供回退路径：注册表为空时创建 `ttyS0`，写路径使用 `ax_runtime::console` 的
+HAL 输出，输入源为永不就绪的 poll 源。
+
+- 效果：init 的标准输入输出可建立，内核与用户态输出继续可见；
+- 限制：stdin 无输入，读取会阻塞；UART0 驱动与中断路由仍未实现；
+- 存在 runtime serial 的平台路径不变。
