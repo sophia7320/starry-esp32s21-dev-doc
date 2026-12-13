@@ -26,6 +26,12 @@
 - 分区表以 CSV + 二进制提交在 `scripts/esp32s31/`，由 `espflash` 写入 `0x8000`；
 - 镜像使用 `-Copt-level=z`，产物 4,972,868 B，满足 5 MiB 载荷与 span 约束。
 
+### UART0 与输入
+
+- 板级 DTB 增加 `esp,esp32s3-uart` 节点与 `serial0` aliases；
+- `some-serial` 新增 ESP32 UART 驱动（分数分频、影子寄存器、FIFO、中断位）；
+- 当前以轮询方式读取接收 FIFO，提供 `ttyS0` 与 stdin；CLIC 外部中断路由待实现。
+
 ### 控制台
 
 - 板级无 runtime serial，`/dev/console` 无法打开，`add_stdio` 以 `Vfs(NoSuchDevice)` panic；

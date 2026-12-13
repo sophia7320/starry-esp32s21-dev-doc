@@ -45,7 +45,17 @@ entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。�
 
 `rv32-lowmem` 作为该内存预算的回归用例保留在 `test-suit/starryos/qemu/rv32-lowmem/`。
 
-## 5. 控制台 tty
+## 5. UART0 与控制台 tty
+
+板级 DTB 增加 `serial@2038a000`（`esp,esp32s3-uart`，XTAL 40 MHz，115200）：
+
+- `some-serial` 实现该 UART 的寄存器语义：1/16 分数分频、`_SYNC` 影子寄存器与
+  `REG_UPDATE`、FIFO 阈值、RX/TX 中断位；
+- `ax-driver` 在 `PreKernel` 注册，与 `/aliases/serial0` 配合得到 `ttyS0`；
+- 当前不注册 FDT 中断，serial runtime 以轮询方式读取接收 FIFO，因此 stdin 可用；
+- CLIC 外部输入路由尚未实现，`interrupts` 属性暂不参与驱动注册。
+
+## 6. 控制台 tty
 
 板级只有固件控制台（SBI DBCN），没有 runtime serial 设备；`serial` 注册表为空时，
 `/dev/console` 没有可绑定的 tty，`entry::add_stdio` 会以 `Vfs(NoSuchDevice)` panic。
