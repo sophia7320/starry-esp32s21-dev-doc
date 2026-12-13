@@ -3,6 +3,17 @@
 阶段 3 让 StarryOS 内核在 RV32 单 hart 的 QEMU `virt` 上完成构建、启动并运行第一个用户态
 init。当前处于本阶段。
 
+## A-6 验收
+
+阶段三的验收标准采用早期 A-6 定义：QEMU RV32 上跑通静态测试程序与动态 musl `/bin/sh`。
+
+| 项 | 状态 |
+|---|---|
+| 静态测试程序（静态 ELF32 init） | 完成：`rv32-initramfs` 1/1 |
+| 动态 musl `/bin/sh` | 未完成 |
+| RV32 动态重定位 | 未实现：`mm/loader.rs::apply_relocations` 仅 `target_arch = "riscv64"`，其他架构为空桩 |
+| RV32 musl rootfs/工具链 | 未配置：无 rv32 rootfs 镜像与动态 `/bin/sh` 用例 |
+
 ## 当前状态
 
 | 项 | 状态 |
@@ -10,6 +21,7 @@ init。当前处于本阶段。
 | Starry RV32 QEMU 构建 | 通过 |
 | `cargo xtask starry test qemu --arch riscv32 -c rv32-initramfs` | `1/1` 用例通过 |
 | 用户态 init | 静态 ELF32，进入用户态并输出 `STARRY_RV32_INIT_PASSED` |
+| 动态 musl `/bin/sh` | 未实现 |
 | 实板 Starry | 属于阶段 4；板级镜像未内嵌用户态 init |
 
 运行签名：

@@ -2,6 +2,9 @@
 
 > DRAFT：尚未提交 PR。来源分支 `feat/starry-rv32-qemu`，基于阶段二分支
 > `feat/esp32s31-arceos-bringup`。
+>
+> 验收标准为 A-6：静态测试程序与动态 musl `/bin/sh` 均在 QEMU RV32 跑通。
+> 当前静态 init 已通过；动态 `/bin/sh` 未完成，本 PR 暂不提交。
 
 ## 背景
 
@@ -51,6 +54,8 @@ cargo xtask arceos build --preset esp32s31                      # 通过（阶�
 
 QEMU 日志：内核完成虚拟内存、设备与中断、调度器、pseudofs 与 `ax-net` 初始化后进入用户态，
 `ip=0x10000`、`sp=0x5fffff40`，init 输出成功标记。
+
+待补：动态 musl `/bin/sh` 用例需要先实现 RV32 动态重定位并准备 rv32 rootfs。
 
 ## 范围与限制
 
