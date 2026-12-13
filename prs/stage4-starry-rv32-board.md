@@ -13,6 +13,7 @@
 ### 内置 initramfs
 
 - `someboot/build.rs` 增加 `SOMEBOOT_BUILTIN_INITRAMFS`，生成 `OUT_DIR/builtin_initramfs.rs`；
+  构建期校验 cpio 的 newc 头、name/data 补零与 TRAILER；
 - `arch/riscv/addrspace.rs` 引入该静态量；
 - riscv32 入口在固件未提供 initrd 时调用 `boot_payload::publish`，区间位于 KImage 保留区内，
   在 MMU 切换前以物理地址发布；

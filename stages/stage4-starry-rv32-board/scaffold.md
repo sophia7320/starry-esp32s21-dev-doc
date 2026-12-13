@@ -11,6 +11,8 @@
 | `SOMEBOOT_RISCV32_KERNEL_LOAD_VADDR` | `0xC000_0000` |
 | `SOMEBOOT_RISCV32_PAGE_OFFSET` | `0x6000_0000` |
 | `SOMEBOOT_BUILTIN_DTB` | `components/ax-config/src/boards/esp32s31.dtb` |
+| `SOMEBOOT_BUILTIN_INITRAMFS` | `scripts/esp32s31/initramfs.cpio`（静态 ELF32 init） |
+| cpio 校验 | 构建期检查 newc 头、name/data 补零与 TRAILER |
 | `fit_its` | `None`（不使用 FIT 打包） |
 | 构建后打包 | `AXBUILD_POST_BUILD=scripts/esp32s31/pack.py`，分区 `0x500000`，输出 `target/esp32s31-starry/` |
 
