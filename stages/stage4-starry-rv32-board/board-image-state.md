@@ -51,8 +51,8 @@ entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。�
 
 - `some-serial` 实现该 UART 的寄存器语义：1/16 分数分频、`_SYNC` 影子寄存器与
   `REG_UPDATE`、FIFO 阈值、RX/TX 中断位；
-- `ax-driver` 在 `PreKernel` 注册，与 `/aliases/serial0` 配合得到 `ttyS0`；
-- 当前不注册 FDT 中断，serial runtime 以轮询方式读取接收 FIFO，因此 stdin 可用；
+- 板级 UART runtime 驱动未注册：UART0 TX 与 hart0 冲突，runtime 路径暂不接入；
+- 接收通过 `ax-driver` 的轮询接口读取 FIFO，不依赖 FDT 中断；
 - CLIC 外部输入路由尚未实现，`interrupts` 属性暂不参与驱动注册。
 
 ## 6. ext2 rootfs（flash 窗口）
@@ -77,8 +77,8 @@ espflash write-bin -c esp32s31 -p PORT -B 921600 0x710000 out/rootfs.ext2
 
 - rv32 内核栈降为 128 KiB；板级线程容量 256；
 - 可执行页与 ELF 加载后调用厂商 SBI I-cache 同步（`0x09000612, a6=4`）；
-- ESP32 UART runtime 暂时关闭：UART0 TX 与 hart0 共享会卡死 FIFO，控制台输出保持
-  HAL/SBI；RX 输入待拆分控制台后恢复。
+- ESP32 UART runtime 保持关闭：UART0 TX 与 hart0 共享会卡死 FIFO，控制台输出保持
+  HAL/SBI；输入走独立的 RX 轮询路径。
 
 限制：只读；写/擦除仍需要 ESP-Hosted flash 邮箱；`/tmp` 依赖 tmpfs。
 
@@ -87,9 +87,11 @@ espflash write-bin -c esp32s31 -p PORT -B 921600 0x710000 out/rootfs.ext2
 板级只有固件控制台（SBI DBCN），没有 runtime serial 设备；`serial` 注册表为空时，
 `/dev/console` 没有可绑定的 tty，`entry::add_stdio` 会以 `Vfs(NoSuchDevice)` panic。
 
-Starry 现提供回退路径：注册表为空时创建 `ttyS0`，写路径使用 `ax_runtime::console` 的
-HAL 输出，输入源为永不就绪的 poll 源。
+Starry 的回退路径：注册表为空时创建 `ttyS0`，写路径使用 `ax_runtime::console` 的
+HAL 输出，输入源由内核轮询任务驱动：
 
-- 效果：init 的标准输入输出可建立，内核与用户态输出继续可见；
-- 限制：stdin 无输入，读取会阻塞；UART0 驱动与中断路由仍未实现；
+- 任务每 10 ms 检查 UART0 接收 FIFO，非空时唤醒 tty 的 poll 源；
+- 首次访问接收器时配置 8N1、RX FIFO 阈值 1，并使能 RX 采样时钟，分频沿用 loader；
+- 效果：交互 shell 可回显并执行命令（`uname -a` 等）；
+- 限制：无 UART 中断，输入延迟上限约 10 ms；BusyBox 无 job control（`can't access tty`）；
 - 存在 runtime serial 的平台路径不变。

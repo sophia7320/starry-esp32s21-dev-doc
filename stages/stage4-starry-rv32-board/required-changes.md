@@ -30,9 +30,8 @@
 ## 3. 中断与控制台
 
 - 维持阶段 2 约束：SBI DBCN 控制台、CLIC timer（5）、软件中断（1）；
-- 其他 CLIC 输入 ack 后忽略；UART0 驱动已实现轮询接收，UART 中断路由未实现；
-- 当前控制台为 HAL/SBI 输出，UART0 RX 输入尚未接入；需要把输入与输出拆分，
-  避免 UART0 TX 与 hart0 冲突；
+- 其他 CLIC 输入 ack 后忽略；UART0 接收通过 10 ms 轮询接入，UART 中断路由未实现；
+- 控制台输出保持 HAL/SBI，避免 UART0 TX 与 hart0 冲突；输入走独立 RX 路径；
 - `flush_icache_all` 仅为 `fence.i`；若用户态代码加载需要 vendor I-cache 维护，需新增
   对应调用。
 
