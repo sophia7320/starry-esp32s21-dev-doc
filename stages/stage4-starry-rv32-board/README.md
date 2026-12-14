@@ -13,7 +13,8 @@
 | 板级内存预算 | 内核启动后堆 9.16 MiB；`AX_TASK_THREAD_CAPACITY=512` |
 | 板级低内存 QEMU 回归 | `rv32-lowmem` 通过（32 MiB 内存，8.71 MiB 堆） |
 | 板级控制台 | UART0 驱动 + `ttyS0`；无 runtime console 时回退 HAL console |
-| ext2 rootfs | 通过 ESP-Hosted flash 窗口只读挂载 `rootfs` 分区；无窗口/无 ext2 时回退 initramfs |
+| ext2 rootfs | 实板验证：flash 窗口只读挂载 ext2，启动动态 BusyBox `/bin/sh`（`~ #`） |
+| 板级控制台 | 输出走 HAL/SBI；UART runtime 暂时关闭（UART0 TX 与 hart0 冲突） |
 | flash rootfs | 未实现 |
 
 阶段 3 的内核已在 QEMU 上运行用户态 init；板级差异集中在中断、内存预算、用户态镜像来源与

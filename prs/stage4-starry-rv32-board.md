@@ -44,7 +44,8 @@
   `ESHM` magic、窗口几何与 ext2 superblock；
 - 注册只读块设备，root 只读挂载 `rootfs` 分区；窗口缺失或校验失败回退 initramfs；
 - `scripts/esp32s31/` 增加 userland 提取与 ext2 镜像生成脚本，镜像写入 `0x710000`；
-- `data` 分区写入与 UBIFS 未实现。
+- 实板启动动态 BusyBox `/bin/sh`；控制台输出走 HAL/SBI，UART RX 输入待拆分；
+- 分区表二进制补齐 MD5 条目；`data` 分区写入与 UBIFS 未实现。
 
 ### 板级内存预算
 

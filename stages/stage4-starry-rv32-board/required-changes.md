@@ -31,8 +31,8 @@
 
 - 维持阶段 2 约束：SBI DBCN 控制台、CLIC timer（5）、软件中断（1）；
 - 其他 CLIC 输入 ack 后忽略；UART0 驱动已实现轮询接收，UART 中断路由未实现；
-- 无 runtime serial 时，Starry 以 HAL console 输出注册 `ttyS0` 并绑定 `/dev/console`
-  （仅输出，无输入）；
+- 当前控制台为 HAL/SBI 输出，UART0 RX 输入尚未接入；需要把输入与输出拆分，
+  避免 UART0 TX 与 hart0 冲突；
 - `flush_icache_all` 仅为 `fence.i`；若用户态代码加载需要 vendor I-cache 维护，需新增
   对应调用。
 

@@ -61,7 +61,7 @@ entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。�
 
 - 读取共享块 `0x2f050000` 的 `ESHM` magic、窗口地址（`+0x314`）与大小（`+0x300`）；
 - 映射 flash cache 窗口，校验偏移 `0x438` 处的 ext2 superblock magic；
-- 注册只读块设备，交给 `ax-fs-ng` 的 ext4 后端自动探测并挂载；
+- 通过 `ax_block` 只读块设备直接交给 ext4 后端挂载（不经 RDIF IRQ 运行时）；
 - `/chosen/bootargs = "ro"` 使 root 只读挂载；
 - 任一校验失败返回 `NotMatch`，保留内置 initramfs root。
 
@@ -73,7 +73,14 @@ rootfs 镜像由 `scripts/esp32s31/` 的两个脚本生成：
 espflash write-bin -c esp32s31 -p PORT -B 921600 0x710000 out/rootfs.ext2
 ```
 
-限制：只读；写/擦除仍需要 ESP-Hosted flash 邮箱，尚未接入；`/tmp` 依赖 tmpfs。
+实板验证：动态 BusyBox `/bin/sh` 启动并显示 `~ #`。为容纳 ext2 与动态加载器：
+
+- rv32 内核栈降为 128 KiB；板级线程容量 256；
+- 可执行页与 ELF 加载后调用厂商 SBI I-cache 同步（`0x09000612, a6=4`）；
+- ESP32 UART runtime 暂时关闭：UART0 TX 与 hart0 共享会卡死 FIFO，控制台输出保持
+  HAL/SBI；RX 输入待拆分控制台后恢复。
+
+限制：只读；写/擦除仍需要 ESP-Hosted flash 邮箱；`/tmp` 依赖 tmpfs。
 
 ## 7. 控制台 tty
 
