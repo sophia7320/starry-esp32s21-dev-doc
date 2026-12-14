@@ -29,9 +29,12 @@
 
 ## 3. 中断与控制台
 
-- 维持阶段 2 约束：SBI DBCN 控制台、CLIC timer（5）、软件中断（1）；
-- 其他 CLIC 输入 ack 后忽略；UART0 接收通过 10 ms 轮询接入，UART 中断路由未实现；
-- 控制台输出保持 HAL/SBI，避免 UART0 TX 与 hart0 冲突；输入走独立 RX 路径；
+- 维持阶段 2 约束：SBI DBCN 控制台、CLIC timer（5）；软件自 IPI 使用外部输入 16
+  （本地输入 1 在该版本不仲裁）；
+- CLIC 外部输入路由已实现：矩阵源 9 → 输入 32（UART0 RX，S-mode level）；
+  UART runtime 驱动仍未注册，FDT `interrupts` 属性未接入通用 IRQ 路由；
+- 控制台输出保持 HAL/SBI，避免 UART0 TX 与 hart0 冲突；输入走独立 RX 中断路径；
+- 时钟域为 64 位；riscv32 离线内核根已记录并恢复；
 - `flush_icache_all` 仅为 `fence.i`；若用户态代码加载需要 vendor I-cache 维护，需新增
   对应调用。
 

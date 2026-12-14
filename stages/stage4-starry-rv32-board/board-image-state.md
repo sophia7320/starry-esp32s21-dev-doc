@@ -52,8 +52,15 @@ entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。�
 - `some-serial` 实现该 UART 的寄存器语义：1/16 分数分频、`_SYNC` 影子寄存器与
   `REG_UPDATE`、FIFO 阈值、RX/TX 中断位；
 - 板级 UART runtime 驱动未注册：UART0 TX 与 hart0 冲突，runtime 路径暂不接入；
-- 接收通过 `ax-driver` 的轮询接口读取 FIFO，不依赖 FDT 中断；
-- CLIC 外部输入路由尚未实现，`interrupts` 属性暂不参与驱动注册。
+- 接收使用 `ax-driver` 的 FIFO 轮询接口：首次访问时配置 8N1、RX FIFO 阈值 1，
+  并使能 RX 采样时钟，分频沿用 loader；
+- CLIC 外部输入已接通：ESP32-S31 interrupt matrix 源 9 路由到 CLIC 输入 32
+  （S-mode level）；中断处理只屏蔽 UART RX 中断并唤醒 tty 输入工作线程，
+  工作线程排空 FIFO 后重新使能中断；
+- 软件自 IPI 使用无矩阵源的外部输入 16（S-mode edge），因为本地输入 1
+  接受 IP 写入但在该版本上不参与仲裁；
+- CLIC 窗口在 `init_boot_irq_cpu` 中通过 `init_clic` 发布，pending 位清除
+  和外部输入使能均通过该窗口完成。
 
 ## 6. ext2 rootfs（flash 窗口）
 
@@ -78,7 +85,11 @@ espflash write-bin -c esp32s31 -p PORT -B 921600 0x710000 out/rootfs.ext2
 - rv32 内核栈降为 128 KiB；板级线程容量 256；
 - 可执行页与 ELF 加载后调用厂商 SBI I-cache 同步（`0x09000612, a6=4`）；
 - ESP32 UART runtime 保持关闭：UART0 TX 与 hart0 共享会卡死 FIFO，控制台输出保持
-  HAL/SBI；输入走独立的 RX 轮询路径。
+  HAL/SBI；输入走独立的 RX 中断路径；
+- 系统时钟域统一为 64 位：`someboot::systimer_tick` 与转换接口返回/接收 `u64`，
+  避免 riscv32 的 32 位截断在 13.4 s 处冻结时钟事件调度；
+- riscv32 记录并在离线时恢复内核页表根（与 x86_64/riscv64 一致），
+  避免地址空间惰性回收写回零根。
 
 限制：只读；写/擦除仍需要 ESP-Hosted flash 邮箱；`/tmp` 依赖 tmpfs。
 
@@ -88,10 +99,14 @@ espflash write-bin -c esp32s31 -p PORT -B 921600 0x710000 out/rootfs.ext2
 `/dev/console` 没有可绑定的 tty，`entry::add_stdio` 会以 `Vfs(NoSuchDevice)` panic。
 
 Starry 的回退路径：注册表为空时创建 `ttyS0`，写路径使用 `ax_runtime::console` 的
-HAL 输出，输入源由内核轮询任务驱动：
+HAL 输出，输入源由 CLIC 输入 32 的 UART RX 中断驱动：
 
-- 任务每 10 ms 检查 UART0 接收 FIFO，非空时唤醒 tty 的 poll 源；
-- 首次访问接收器时配置 8N1、RX FIFO 阈值 1，并使能 RX 采样时钟，分频沿用 loader；
-- 效果：交互 shell 可回显并执行命令（`uname -a` 等）；
-- 限制：无 UART 中断，输入延迟上限约 10 ms；BusyBox 无 job control（`can't access tty`）；
+- 硬中断处理屏蔽 UART RX 中断并通知固定 worker；worker 唤醒 tty 的 poll 源，
+  tty 读线程排空 FIFO 后重新使能 RX 中断；
+- 接收器首次使用时配置 8N1、RX FIFO 阈值 1，并使能 RX 采样时钟，分频沿用 loader；
+- 行规程只在读操作释放满环形缓冲空间时才唤醒输入泵；
+- 效果：交互 shell 可回显并执行命令（`uname -a` 等）；实测单键回显约 23 ms，
+  `echo` 整行往返约 320 ms；
+- 限制：BusyBox 无 job control（`can't access tty`），其行编辑器每字符发起多个系统
+  调用，整行输入仍非“零延迟”；外部命令启动/退出（如 `uname`）耗时秒级；
 - 存在 runtime serial 的平台路径不变。

@@ -25,21 +25,31 @@
 - `linux` 分区扩展为 5 MiB，清单移至 `0x70F000`；
 - `rootfs` 移至 `0x710000`，`data` 缩为 960 KiB（`0xF10000`）；
 - 分区表以 CSV + 二进制提交在 `scripts/esp32s31/`，由 `espflash` 写入 `0x8000`；
-- 镜像使用 `-Copt-level=z`，产物 4,976,964 B，满足 5 MiB 载荷与 span 约束。
+- 镜像使用 `-Copt-level=z`，产物 4,985,156 B，满足 5 MiB 载荷与 span 约束。
 
 ### UART0 与输入
 
 - 板级 DTB 增加 `esp,esp32s3-uart` 节点与 `serial0` aliases；
 - `some-serial` 新增 ESP32 UART 驱动语义（分数分频、影子寄存器、FIFO、中断位）；
-- 板级 runtime 驱动未注册；接收由 `ax-driver` 轮询 FIFO，供控制台输入；
-- CLIC 外部中断路由待实现。
+- 板级 runtime 驱动未注册；接收由 `ax-driver` 通过 CLIC 输入 32 的 RX 中断驱动；
+- CLIC 外部输入路由与软件自 IPI（输入 16）已实现。
 
 ### 控制台
 
 - 板级无 runtime serial，`/dev/console` 无法打开，`add_stdio` 以 `Vfs(NoSuchDevice)` panic；
-- 注册表为空时注册 `ttyS0`：写走 HAL console，输入由内核轮询 UART0 RX 并唤醒 poll 源；
+- 注册表为空时注册 `ttyS0`：写走 HAL console，输入由 UART RX 中断及 worker 驱动；
 - 接收器首次使用时配置 8N1、RX 阈值 1、RX 采样时钟，分频沿用 loader；
+- 行规程只在读操作释放满环形缓冲空间时唤醒输入泵；
 - 有 runtime serial 的平台保持原行为，QEMU 用例覆盖该路径。
+
+### 稳定性与时钟
+
+- `someboot::systimer_tick` 与时间换算接口统一为 64 位，消除 riscv32 在
+  2^32 tick（13.4 s）处的单调时钟回绕与定时器冻结；
+- CLIC 窗口通过 `init_clic` 发布（即使 someboot 已标记 CLIC-only），
+  外部输入 16 用作软件自 IPI；
+- riscv32 记录并恢复离线内核页表根，修复退出任务地址空间回收时的零根问题；
+- 软件中断 cause 解码屏蔽 CLIC level 位，避免分类 panic。
 
 ### ext2 rootfs
 
@@ -47,7 +57,7 @@
   `ESHM` magic、窗口几何与 ext2 superblock；
 - 注册只读块设备，root 只读挂载 `rootfs` 分区；窗口缺失或校验失败回退 initramfs；
 - `scripts/esp32s31/` 增加 userland 提取与 ext2 镜像生成脚本，镜像写入 `0x710000`；
-- 实板启动动态 BusyBox `/bin/sh`；控制台输出走 HAL/SBI，输入走 UART0 RX 轮询；
+- 实板启动动态 BusyBox `/bin/sh`；控制台输出走 HAL/SBI，输入走 UART0 RX 中断；
 - 分区表二进制补齐 MD5 条目；`data` 分区写入与 UBIFS 未实现。
 
 ### 板级内存预算
@@ -69,7 +79,7 @@
 ## 验证
 
 ```bash
-cargo xtask starry build --preset esp32s31      # 通过；产出 Image 4,976,964 B + linux.size
+cargo xtask starry build --preset esp32s31      # 通过；产出 Image 4,985,156 B + linux.size
 cargo xtask arceos build --preset esp32s31      # 通过（someboot 空内嵌）
 cargo xtask arceos test qemu --arch riscv32 -g rust   # 6/6
 cargo xtask arceos test qemu --arch riscv64 -g rust   # 6/6
@@ -80,9 +90,10 @@ cargo xtask test --since HEAD~1                        # 554 个 std 测试通�
 
 ## 范围与限制
 
-- 实板验证：ext2 rootfs 只读挂载、动态 BusyBox `/bin/sh`、交互命令执行。
-- 控制台输出走 HAL/SBI；UART runtime 关闭（UART0 TX 与 hart0 冲突），输入为 10 ms
-  轮询，无 UART 中断。
+- 实板验证：ext2 rootfs 只读挂载、动态 BusyBox `/bin/sh`、交互命令执行
+  （单键回显约 23 ms，整行 `echo` 往返约 320 ms）。
+- 控制台输出走 HAL/SBI；UART runtime 关闭（UART0 TX 与 hart0 冲突），输入使用
+  CLIC 输入 32 的 UART RX 中断；外部命令启动/退出仍耗时秒级。
 - rootfs 只读；`data` 分区写入与 UBIFS 未实现。
 - BusyBox 无 job control（`can't access tty`）。
 - 分区表变更需要重新烧写分区表，并把 rootfs 写入 `0x710000`。
