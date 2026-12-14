@@ -55,7 +55,27 @@ entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。�
 - 当前不注册 FDT 中断，serial runtime 以轮询方式读取接收 FIFO，因此 stdin 可用；
 - CLIC 外部输入路由尚未实现，`interrupts` 属性暂不参与驱动注册。
 
-## 6. 控制台 tty
+## 6. ext2 rootfs（flash 窗口）
+
+板级 DTB 增加 `espressif,esp32s31-flash` 节点。`ax-driver` 在 FDT 探测时：
+
+- 读取共享块 `0x2f050000` 的 `ESHM` magic、窗口地址（`+0x314`）与大小（`+0x300`）；
+- 映射 flash cache 窗口，校验偏移 `0x438` 处的 ext2 superblock magic；
+- 注册只读块设备，交给 `ax-fs-ng` 的 ext4 后端自动探测并挂载；
+- `/chosen/bootargs = "ro"` 使 root 只读挂载；
+- 任一校验失败返回 `NotMatch`，保留内置 initramfs root。
+
+rootfs 镜像由 `scripts/esp32s31/` 的两个脚本生成：
+
+```bash
+./scripts/esp32s31/extract-userland.sh <squashfs-or-flash> [offset] out/userland
+./scripts/esp32s31/make-ext2-rootfs.sh out/userland out/rootfs.ext2 0x200000
+espflash write-bin -c esp32s31 -p PORT -B 921600 0x710000 out/rootfs.ext2
+```
+
+限制：只读；写/擦除仍需要 ESP-Hosted flash 邮箱，尚未接入；`/tmp` 依赖 tmpfs。
+
+## 7. 控制台 tty
 
 板级只有固件控制台（SBI DBCN），没有 runtime serial 设备；`serial` 注册表为空时，
 `/dev/console` 没有可绑定的 tty，`entry::add_stdio` 会以 `Vfs(NoSuchDevice)` panic。

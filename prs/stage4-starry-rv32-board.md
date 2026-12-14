@@ -38,6 +38,14 @@
 - 注册表为空时注册输出-only `ttyS0`：写走 HAL console，输入为永不就绪的 poll 源；
 - 有 runtime serial 的平台保持原行为，QEMU 用例覆盖该路径。
 
+### ext2 rootfs
+
+- 板级 DTB 增加 `espressif,esp32s31-flash`；FDT 探测读取 ESP-Hosted 共享块并校验
+  `ESHM` magic、窗口几何与 ext2 superblock；
+- 注册只读块设备，root 只读挂载 `rootfs` 分区；窗口缺失或校验失败回退 initramfs；
+- `scripts/esp32s31/` 增加 userland 提取与 ext2 镜像生成脚本，镜像写入 `0x710000`；
+- `data` 分区写入与 UBIFS 未实现。
+
 ### 板级内存预算
 
 - 板级 SRAM 16 MiB，内核启动后堆约 9.16 MiB；默认 4096 线程容量会在启动末期耗尽堆；

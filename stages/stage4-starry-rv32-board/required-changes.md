@@ -38,10 +38,9 @@
 
 ## 4. Flash rootfs
 
-- 读取 `rootfs`（squashfs）与 `data`（UBIFS）需要：
-  - hart0 mailbox 协议（ESP-Hosted shm flash）；
-  - MTD 层与 squashfs/UBIFS 支持；
-- 当前未实现；首版板级启动不写 `rootfs`/`data` 分区。
+- rootfs 读取：ESP-Hosted flash 窗口 + 只读 ext2（已实现）；
+- `data`（UBIFS）与写/擦除仍需 hart0 flash 邮箱，MTD 层未实现；
+- 首版板级启动不写 `rootfs`/`data` 分区。
 
 ## 5. 打包与烧写
 
