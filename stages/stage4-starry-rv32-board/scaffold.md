@@ -36,7 +36,7 @@
 - someboot：内置 DTB、SBI console、CLIC-only 标记、Image 头；
 - axcpu：Sv32、CLIC trap mode、`scause` 低 12 位解码、浮点/陷阱上下文；
 - somehal：CLIC 窗口映射与 ack、`begin_irq` 路由、`host_initramfs` 所有权；
-- axbuild：RV32 启动参数降级、板级预设环境。
+- axbuild：RV32 直接启动参数交接、板级预设环境。
 
 ## 尺寸约束
 

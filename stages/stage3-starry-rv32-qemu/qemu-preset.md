@@ -27,12 +27,11 @@
 
 ## 3. 启动参数
 
-RV32 的 direct host initramfs/cmdline 不被 `ostool` 接受。共享启动边界
-`context::run_qemu_captured` 在 QEMU 启动前把 `boot.initramfs`/`boot.cmdline`
-降为 `-initrd`/`-append`；QEMU 通过 `/chosen` 提供给 someboot。
+`ostool 0.33.1` 原生接受 RV32 direct host initramfs/cmdline。共享启动边界
+`context::run_qemu_captured` 将 `QemuConfig` 的 `boot.initramfs`/`boot.cmdline`
+交给 ostool，由 ostool 转换为 `-initrd`/`-append`；QEMU 通过 `/chosen` 提供给 someboot。
 
-Starry 测试 runner 也在 `qemu_run.rs` 中调用 `apply_riscv32_direct_boot_args`；
-转换使用 `Option::take()`，与共享边界的调用不冲突。
+Starry 测试 runner 经 `run_qemu_with_axtest_coverage` 复用同一交接边界，不按架构改写启动参数。
 
 ## 4. 与板级预设的差异
 

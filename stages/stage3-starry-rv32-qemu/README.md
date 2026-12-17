@@ -44,6 +44,6 @@ STARRY_RV32_INIT_PASSED
 | [abi.md](abi.md) | time64/`*64` UAPI、syscall 表与 `ENOSYS`、寄存器对参数、IpcPerm/ShmidDs |
 | [elf-and-stack.md](elf-and-stack.md) | ELF32 加载、重定位范围、初始栈 16 字节对齐 |
 | [atomics-scheduling.md](atomics-scheduling.md) | ax_atomic 使用、线程容量与单核调度 |
-| [qemu-preset.md](qemu-preset.md) | `qemu-riscv32` 预设与启动参数降级 |
+| [qemu-preset.md](qemu-preset.md) | `qemu-riscv32` 预设与直接启动参数交接 |
 | [qemu-test.md](qemu-test.md) | 三个 RV32 QEMU 用例、ABI 探针、持续集成与验证结果 |
 | [scope.md](scope.md) | 本阶段覆盖范围与未覆盖项 |

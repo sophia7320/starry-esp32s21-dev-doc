@@ -66,9 +66,9 @@ flowchart LR
 - 依赖 crates.io `ostool 0.33.1`，不 vendor、不 patch。
 - `axbuild` 不按目标架构改写 `boot.initramfs` 或 `boot.cmdline`，也不向 `qemu.args`
   注入对应的 `-initrd`/`-append`。
-- `context::run_qemu_captured`、`run_qemu_with_axtest_coverage`、`run_prepared_qemu`
-  将 `QemuConfig` 直接交给 `ostool::run::qemu::run_qemu`；ostool 为 direct 内核加载路径
-  生成 QEMU 的 `-initrd` 与 `-append` 参数。
+- `context::run_qemu_captured`（`run_qemu` 与 `run_qemu_with_axtest_coverage` 的共同出口）
+  和 `run_prepared_qemu` 将 `QemuConfig` 直接交给 `ostool::run::qemu::run_qemu`；ostool 为
+  direct 内核加载路径生成 QEMU 的 `-initrd` 与 `-append` 参数。
 - backtrace map 注入在调用 ostool 之前完成；map 注入创建的 initramfs 继续通过
   `boot.initramfs` 传递。
 - QEMU 把 `-initrd`/`-append` 写入 `/chosen`，someboot 从
@@ -77,9 +77,13 @@ flowchart LR
 ### ostool 本机服务
 
 - `ostool 0.33.1` 的 QEMU、U-Boot 和开发板 runner 依赖每用户本机服务。
-- `axbuild` 在 runner 调用前检查本机服务：已有可用服务时直接复用；否则在 `tg-xtask`
-  进程内启动 `ostool_service::lifecycle::run()`，随命令进程退出而结束。
+- `axbuild` 在 QEMU、本地 U-Boot 和 local board endpoint 运行前检查本机服务；远程 http(s)
+  board endpoint 不启动本机服务。
+- 已有可用服务时直接复用；否则派生独立的 `tg-xtask` 服务子进程（内部环境标记进入
+  `ostool_service::lifecycle::run()`），其生命周期独立于启动它的命令，并发命令共享同一服务。
 - 宿主机不需要安装 `ostool` CLI。
+- `tg-xtask` 入口统一监听 SIGINT：终止当前命令并以 130 退出，当前命令 future 被丢弃以关闭
+  runner 连接；服务子进程在独立进程组中运行并自行处理 SIGINT。
 
 ## 6. 不变量
 

@@ -43,7 +43,10 @@ ESP32-S31 是 32 位 RISC-V SoC。板级 StarryOS 移植前，需要先让通用
 | `65b76300d7` | `refactor(someboot): share RISC-V semantics under riscv` |
 | `62e2f4fb6` | `merge: integrate upstream/dev into rv32 bring-up` |
 | `cb35c7180` | `refactor(somehal): share RISC-V backend under riscv` |
+| `f8e54d2f8` | `refactor(axbuild): run RV32 QEMU handoff through raw args` |
 | `9a1ae3b85` | `fix(axbuild): upgrade ostool to 0.33.1` |
+| `999769f082` | `fix(axbuild): harden local ostool service lifecycle` |
+| `cbe16203a4` | `docs(repo): update ostool 0.33.1 references` |
 | `a28b886d4` | `fix: declare ax-atomic publish version` |
 | `a652f8f3b` | `fix(axcpu): reset fcsr when clearing RV32 FP state` |
 
@@ -142,8 +145,11 @@ PR 保持单个内聚单元：RV32 功能链路需要这些改动一起才能进
 - `ostool 0.33.1` 原生支持 RV32 的 direct host initramfs/cmdline handoff。
 - `axbuild` 将 `boot.initramfs` 和 `boot.cmdline` 保留在 `QemuConfig` 的 boot 字段中传给
   `ostool run_qemu`，由 ostool 转换为 QEMU 的 `-initrd`/`-append` 参数。
-- `ostool 0.33.1` 的 runner 依赖每用户本机服务；`axbuild` 在 runner 前复用已有服务，
-  否则在 `tg-xtask` 进程内启动 `ostool_service::lifecycle::run()`，不要求宿主安装 `ostool` CLI。
+- `ostool 0.33.1` 的 runner 依赖每用户本机服务；`axbuild` 只在 QEMU、本地 U-Boot 和
+  local board endpoint 前确保服务运行，远程 http(s) board endpoint 不启动本机服务。
+- 已有可用服务时直接复用；否则派生独立的 `tg-xtask` 服务子进程，其生命周期独立于启动它的
+  命令，并发命令共享同一服务；不要求宿主安装 `ostool` CLI。
+- `tg-xtask` 入口统一监听 SIGINT，终止当前命令并以 130 退出；服务子进程在独立进程组运行。
 - QEMU 通过 `/chosen` 把 initrd 和 bootargs 交给 someboot。
 
 ### 测试套件

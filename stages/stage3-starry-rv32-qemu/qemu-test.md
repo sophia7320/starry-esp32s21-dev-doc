@@ -30,7 +30,7 @@
 
 1. `parse_test_target` 接受 `riscv32`，选择 `TARGET_RISCV32` 与 `qemu-riscv32` 预设；
 2. 构建目标为 `scripts/targets/bare/riscv32imac-unknown-none-elf.json`；
-3. 准备 host initramfs，调用 `apply_riscv32_direct_boot_args` 降级启动参数；
+3. 准备 host initramfs，将 `QemuConfig` 的 `boot.initramfs`/`boot.cmdline` 交给 ostool 原生转换为 QEMU 启动参数；
 4. 启动 QEMU，按 success/fail 正则判定；
 5. 释放临时 test-group rootfs。
 

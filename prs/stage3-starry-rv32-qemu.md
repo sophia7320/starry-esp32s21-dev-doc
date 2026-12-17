@@ -47,8 +47,8 @@
 
 - 预设 `qemu-riscv32`：加载 `0x80400000`、镜像 `0xF0000000`、直接映射 `0x60000000`、
   `ax-driver/serial`、单 hart。
-- `parse_test_target` 接受 `riscv32`；QEMU 启动前把 initramfs/cmdline 降为
-  `-initrd`/`-append`。
+- `parse_test_target` 接受 `riscv32`；`QemuConfig` 的 initramfs/cmdline 由 ostool 0.33.1
+  原生转换为 `-initrd`/`-append`。
 - 用例 `rv32-initramfs`：静态 ELF32 init，成功输出 `STARRY_RV32_INIT_PASSED`。
 - 用例 `rv32-dynamic-shell`：`#!/bin/sh` 脚本经动态 BusyBox 1.38.0（musl riscv32-sf）
   执行，成功输出 `STARRY_RV32_DYNAMIC_SH_PASSED`；解释器由 `PT_INTERP` 映射，
