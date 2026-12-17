@@ -73,7 +73,7 @@ ArceOS banner、`Hello, world!`，无 `Unknown trap`。
 - 无 UART0 驱动与 UART 中断路由。
 - CLIC 只路由 timer（5）与软件中断（1）。
 - `flush_icache_all` 仅为 `fence.i`，未实现 vendor I-cache 维护。
-- 单 hart；SMP 不支持，配置校验阶段拒绝 `max_cpu_num > 1`。
+- 单 hart；SMP 不支持。RISC-V32 配置必须显式设置 `max_cpu_num = 1`，未设置或大于 1 均在配置校验阶段被拒绝。
 
 
 ## 构建后打包
