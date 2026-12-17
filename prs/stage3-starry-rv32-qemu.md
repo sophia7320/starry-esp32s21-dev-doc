@@ -18,7 +18,7 @@
 - 32 位 syscall ABI（time64/`*64`、RISC-V32 syscall 表与未声明编号 `ENOSYS`、寄存器对参数）；
 - ELF32 用户程序加载与 16 字节初始栈对齐；
 - 可配置的高位内核布局（QEMU 与板级地址不同）；
-- StarryOOS 的 RV32 QEMU 预设与最小 initramfs 测试。
+- StarryOS 的 RV32 QEMU 预设与最小 initramfs 测试。
 
 ## 方案
 
@@ -69,18 +69,24 @@
 ## 验证
 
 ```bash
+cargo fmt --all -- --check                         # 通过
 cargo xtask starry test qemu --arch riscv32        # 3/3
 cargo xtask starry test qemu --arch riscv64 -c pid1 # 1/1
-python3 -m unittest scripts/test/test_ci_impact.py scripts/test/test_ci_plan.py scripts/test/test_ci_suite.py # 113 OK
 cargo xtask clippy --package starry-kernel         # 84/84 checks passed
+cargo xtask clippy --package someboot              # 19/19 checks passed
+cargo xtask clippy --package axbuild               # 1/1 checks passed
+cargo xtask test --since dev                       # 61/61 packages passed
+uv run --python 3.13 --no-project python3 -m unittest discover -s scripts/test -p 'test_ci_*.py' # 167/167 tests passed
+uv run --python 3.13 --no-project python3 scripts/test/check_ci_routing.py # 通过
 ```
 
 QEMU 日志：内核完成虚拟内存、设备与中断、调度器、pseudofs 与 `ax-net` 初始化后进入用户态；
-静态 init 输出成功标记；动态 shell 经 musl 重定位后输出成功标记；ABI 探针验证共享内存布局、wall-clock 时间戳与 `ENOSYS`。CI planner 回归测试覆盖 ArceOS riscv32 未注册路径回退与影响目标集合。
+静态 init 输出成功标记；动态 shell 经 musl 重定位后输出成功标记；ABI 探针验证共享内存布局、wall-clock 时间戳与 `ENOSYS`。Python `scripts/test` 回归覆盖 ArceOS riscv32 未注册路径回退、影响目标集合与 Check 路由。
 
 ## 范围与限制
 
 - 覆盖三个 RV32 QEMU 用例（静态 init、动态 shell、ABI 探针）；RV32 LTP 与 RV32 ktest 未覆盖。
+- 阶段三的 QEMU 用例不包含板级低内存预算用例 `rv32-lowmem`（属于阶段四）。
 - 容器镜像新增 `riscv32-softmmu` 与 `qemu-system-riscv32` 校验，需重新构建并发布；本地未执行镜像构建或发布。
 - 单 hart；RV32 SMP 未启用。
 - RV32 重定位未实现，用户程序必须是静态 `ET_EXEC`。

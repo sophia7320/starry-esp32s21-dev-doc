@@ -29,26 +29,34 @@ ESP32-S31 是 32 位 RISC-V SoC。板级 StarryOS 移植前，需要先让通用
 
 | Commit | 说明 |
 |---|---|
-| `8140ede3b3` | `feat(axbuild): add riscv32 target plumbing` |
-| `17b45f1fdb` | `feat(axcpu): add riscv32 backend` |
-| `845977cf59` | `feat(someboot): add riscv32 backend` |
-| `70e8715c29` | `feat(platform): add riscv32 somehal backend` |
-| `0f7fa399d1` | `feat(riscv32): boot ArceOS on QEMU virt` |
-| `767c0f36ee` | `feat(riscv32): bring up single-core QEMU test path` |
-| `2f25cb2681` | `fix: clear riscv compile warnings` |
-| `0ea612e7aa` | `refactor(axcpu): share RISC-V backend code` |
-| `cb6ce2232c` | `fix: resolve riscv clippy findings` |
-| `2e2635d1ee` | `fix(ax-task): use loom update API in rt-lock model test` |
-| `eb4f1bc002` | `refactor(riscv): nest backends under arch/riscv` |
-| `65b76300d7` | `refactor(someboot): share RISC-V semantics under riscv` |
+| `8140ede3b` | `feat(axbuild): add riscv32 target plumbing` |
+| `17b45f1fd` | `feat(axcpu): add riscv32 backend` |
+| `845977cf5` | `feat(someboot): add riscv32 backend` |
+| `70e8715c2` | `feat(platform): add riscv32 somehal backend` |
+| `0f7fa399d` | `feat(riscv32): boot ArceOS on QEMU virt` |
+| `767c0f36e` | `feat(riscv32): bring up single-core QEMU test path` |
+| `2f25cb268` | `fix: clear riscv compile warnings` |
+| `0ea612e7a` | `refactor(axcpu): share RISC-V backend code` |
+| `cb6ce2232` | `fix: resolve riscv clippy findings` |
+| `2e2635d1e` | `fix(ax-task): use loom update API in rt-lock model test` |
+| `eb4f1bc00` | `refactor(riscv): nest backends under arch/riscv` |
+| `65b76300d` | `refactor(someboot): share RISC-V semantics under riscv` |
 | `62e2f4fb6` | `merge: integrate upstream/dev into rv32 bring-up` |
 | `cb35c7180` | `refactor(somehal): share RISC-V backend under riscv` |
 | `f8e54d2f8` | `refactor(axbuild): run RV32 QEMU handoff through raw args` |
-| `9a1ae3b85` | `fix(axbuild): upgrade ostool to 0.33.1` |
-| `999769f082` | `fix(axbuild): harden local ostool service lifecycle` |
-| `cbe16203a4` | `docs(repo): update ostool 0.33.1 references` |
 | `a28b886d4` | `fix: declare ax-atomic publish version` |
+| `314a45eb7` | `fix(someboot): decode relocation types by ELF class` |
+| `3c432656d` | `fix(axbuild): lower RV32 direct boot args at the QEMU handoff` |
+| `65a95abd2` | `merge: integrate upstream/dev into rv32 bring-up` |
 | `a652f8f3b` | `fix(axcpu): reset fcsr when clearing RV32 FP state` |
+| `9a1ae3b85` | `fix(axbuild): upgrade ostool to 0.33.1` |
+| `999769f08` | `fix(axbuild): harden local ostool service lifecycle` |
+| `cbe16203a` | `docs(repo): update ostool 0.33.1 references` |
+| `d8f1c168d` | `merge: integrate upstream/dev into rv32 bring-up` |
+| `1751f02b5` | `fix(ax-task): use ax-atomic for 64-bit atomics` |
+| `44befa460` | `fix(someboot): match relocation info by ELF class width` |
+| `54ab5d1ea` | `style: format merged riscv32 integration files` |
+| `9355a45d6` | `fix(ax-runtime): drop unused atomic import after merge` |
 
 PR 保持单个内聚单元：RV32 功能链路需要这些改动一起才能进入 QEMU 测试；不在功能链路上继续拆分独立 PR。
 
@@ -204,45 +212,39 @@ PASS task-stack-guard-page
 result: 6/6 case(s) passed
 ```
 
-两侧构建均无 warning。clippy 修复和 RISC-V 目录调整后均重新执行，结果一致。
-
 ### 格式检查
 
 ```bash
-cargo fmt --all
+cargo fmt --all -- --check
 ```
 
 通过。
 
+### 宿主 std 测试
+
+```bash
+cargo xtask test --since dev
+```
+
+通过（axbuild 570 passed）。
+
+### Clippy
+
+```bash
+cargo xtask clippy --since dev
+```
+
+34 packages / 489 checks 全部通过。
+
 ### 发布预检
+
+来源：本 PR 早期验证通过；最终代码状态未重新执行。
 
 ```bash
 cargo publish --workspace --dry-run --no-verify
 ```
 
-通过。`ax-atomic` 在工作区依赖中声明 `version = "0.1.0"` 和 `path`，发布时保留版本要求。
-
-### Clippy
-
-```bash
-cargo xtask clippy --since origin/dev
-```
-
-已执行。过程中修复：
-
-- `axstd::sync` 未保留 `atomic` 路径；
-- `ax-atomic` 在宿主目标上错误编译 `portable-atomic` 单核特性；
-- `ax-posix-api` 的跨位宽 `tv_nsec` 转换触发 `useless_conversion`；
-- `ax-task` 的 loom 模型测试误用了 `loom` 不支持的 `try_update`，测试内改用 `fetch_update`。
-
-最终仍被 `ax-cpu` 的 aarch64 配置阻断：
-
-```text
-Error: AArch64 future-incompatibility report ... is not an approved Rust #134375 exception
-Caused by: unapproved future-incompatible package `bitmaps@3.2.1`
-```
-
-该失败来自 `axbuild` 的未来不兼容白名单，只允许 `core@0.0.0` 和 `memchr@2.8.3`，不是本次改动引入的 clippy 诊断。因此 clippy 尚未全绿，PR 前需要处理该上游/工具链例外。
+当时通过。`ax-atomic` 在工作区依赖中声明 `version = "0.1.0"` 和 `path`，发布时保留版本要求。
 
 ## 已知限制
 
@@ -264,10 +266,10 @@ Caused by: unapproved future-incompatible package `bitmaps@3.2.1`
 
 - [x] RV32 单核 general batch 通过。
 - [x] RV64 完整 batch 通过。
-- [x] 两侧构建无 warning。
-- [x] `rustfmt` 通过。
+- [x] `cargo fmt --all -- --check` 通过。
+- [x] `cargo xtask test --since dev` 通过（axbuild 570 passed）。
+- [x] `cargo xtask clippy --since dev` 通过（34 packages / 489 checks）。
 - [x] axcpu RISC-V 公用代码抽取。
-- [ ] `cargo xtask clippy` 受影响包（被 `bitmaps@3.2.1` 的未批准未来不兼容诊断阻断）。
 - [ ] RV32 SMP 稳定性。
 - [ ] StarryOS kernel RV32。
 - [ ] ESP32-S31 板级验证。

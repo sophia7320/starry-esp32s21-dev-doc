@@ -59,11 +59,17 @@
 ## 验证
 
 ```bash
-cargo xtask arceos build --preset esp32s31          # 通过，ELF32 入口 0x50000000
-cargo xtask arceos test qemu --arch riscv32 -g rust # 6/6（回归）
-cargo xtask arceos test qemu --arch riscv64 -g rust # 6/6（回归）
-cargo xtask clippy --package someboot --package somehal --package ax-driver
+cargo fmt --all -- --check                                      # 通过
+cargo xtask arceos test qemu --arch riscv32 -g rust            # 6/6
+cargo xtask arceos test qemu --arch riscv64 -g rust            # 6/6
+cargo xtask arceos build --preset esp32s31                     # 通过；Image 1,310,968 B + linux.size
+cargo xtask arceos build --preset esp32s31 --smp 2             # 按预期 exit 1 拒绝
+cargo xtask clippy --since dev                                 # 34 packages / 489 checks 全部通过
+cargo xtask test --since dev                                   # 通过（axbuild 571 passed）
 ```
+
+预设构建产出 ELF32（入口 `0x50000000`）与打包后的 `Image`、`linux.size`；未显式配置
+单 hart（如 `--smp 2`）时在配置校验阶段被拒绝。
 
 实板启动需要 `espflash` 与串口，观察：SBI 早期日志、PSRAM 映射、`Enabling MMU`、
 ArceOS banner、`Hello, world!`，无 `Unknown trap`。
@@ -73,7 +79,7 @@ ArceOS banner、`Hello, world!`，无 `Unknown trap`。
 - 无 UART0 驱动与 UART 中断路由。
 - CLIC 只路由 timer（5）与软件中断（1）。
 - `flush_icache_all` 仅为 `fence.i`，未实现 vendor I-cache 维护。
-- 单 hart；SMP 不支持。RISC-V32 配置必须显式设置 `max_cpu_num = 1`，未设置或大于 1 均在配置校验阶段被拒绝。
+- 单 hart；SMP 不支持。RISC-V32 配置必须显式设置 `max_cpu_num = 1`，未设置或大于 1 均在配置校验阶段被拒绝（`--smp 2` 构建以 exit 1 退出）。
 
 
 ## 构建后打包

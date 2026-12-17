@@ -114,18 +114,21 @@ pstore、fw-heap、OpenSBI 不进入内核内存图。
 
 | 命令 | 结果 |
 |---|---|
+| `cargo fmt --all -- --check` | 四个阶段分支均通过 |
 | `cargo xtask arceos test qemu --arch riscv32 -g rust` | 6/6 用例通过 |
 | `cargo xtask arceos test qemu --arch riscv64 -g rust` | 6/6 用例通过 |
-| `cargo xtask starry test qemu --arch riscv32` | 3/3 用例通过（`rv32-abi`、`rv32-dynamic-shell`、`rv32-initramfs`） |
-| `cargo xtask starry test qemu --arch riscv32 -c rv32-lowmem` | 通过（32 MiB 内存，8.71 MiB 堆） |
-| `cargo xtask test --since HEAD~1` | 554 个 std 测试通过（阶段 4 PR 验证记录） |
-| `cargo xtask clippy --package starry-kernel` | 84/84 检查通过（阶段 3 PR 验证记录） |
-| `cargo xtask clippy --package someboot --package somehal --package ax-driver` | 通过（阶段 2 PR 验证记录） |
-| `cargo xtask arceos build --preset esp32s31` | 通过（ELF32，入口 `0x50000000`） |
-| `cargo xtask starry build --preset esp32s31` | 通过（`target/esp32s31-starry/{Image,linux.size}`，4,985,156 B） |
-| `python3 scripts/esp32s31/board-test.py --build --rootfs out/rootfs.ext2` | 实板通过（banner、init 标记、ext2 root、tick 回绕、`uname`、稳定运行） |
-| `cargo fmt --all` | 通过 |
+| `cargo xtask starry test qemu --arch riscv32` | 4/4 用例通过（`rv32-abi`、`rv32-dynamic-shell`、`rv32-initramfs`、`rv32-lowmem`） |
+| `cargo xtask starry test qemu --arch riscv64 -c pid1` | 1/1 用例通过 |
+| `cargo xtask test --since dev` | 通过（阶段 1 `axbuild` 570 passed；阶段 2 `axbuild` 571 passed；阶段 3 61/61 packages；阶段 4 62 packages） |
+| `cargo xtask clippy --since dev` | 34 packages / 489 checks 全部通过（阶段 1、阶段 2） |
+| `cargo xtask clippy --package starry-kernel` | 84/84 通过；`someboot` 19/19、`axbuild` 1/1（阶段 3） |
+| 阶段 4 定向 clippy | 13 packages / 281 checks 全部通过 |
+| `scripts/test` Python 单测 | 167/167 通过；`check_ci_routing.py` 通过（阶段 3） |
+| `cargo xtask arceos build --preset esp32s31` | 通过（ELF32，入口 `0x50000000`；阶段 2 Image 1,310,968 B，阶段 4 Image 1,294,584 B） |
+| `cargo xtask starry build --preset esp32s31` | 通过（`target/esp32s31-starry/{Image,linux.size}`，Image 5,132,612 B，span `0x4e5144`） |
+| `python3 scripts/esp32s31/board-test.py --rootfs out/rootfs.ext2` | 实板 PASS（banner、initramfs、ext2、init 标记、`echo`、tick 回绕、`uname`、稳定运行） |
 
-实板已验证 ext2 rootfs 启动、CLIC timer、UART RX 输入与 32 位 tick 回绕后的运行稳定性。
+实板已验证 ext2 rootfs 启动、CLIC timer、UART RX 输入与 32 位 tick 回绕后的运行稳定性
+（uptime `9.31 s` → `22.21 s`，日志 `target/esp32s31-starry/board-test.log` 21,583 B）。
 未验证项：flash rootfs、`data` 分区写入与 UBIFS、ext2 窗口失败时回退内置 initramfs root、
 `board-test.py --partition-table` 首次分区表烧写分支。

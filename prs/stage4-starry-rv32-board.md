@@ -4,9 +4,8 @@
 
 ## 背景
 
-阶段三的 Starry RV32 内核可在 QEMU 上运行静态与动态用户态，但板级镜像没有用户态
-镜像，内核启动后在 init 查找处 panic。板级需要可更新的 rootfs 与可交互的控制台，并
-解决内核体积与 4 MiB `linux` 分区的冲突。
+阶段三的 Starry RV32 内核可在 QEMU 上运行静态与动态用户态。板级需要可更新的 rootfs、
+可交互的控制台，以及满足 5 MiB `linux` 分区与 loader span 约束的镜像。
 
 ## 方案
 
@@ -25,7 +24,7 @@
 - `linux` 分区扩展为 5 MiB，清单移至 `0x70F000`；
 - `rootfs` 移至 `0x710000`，`data` 缩为 960 KiB（`0xF10000`）；
 - 分区表以 CSV + 二进制提交在 `scripts/esp32s31/`，由 `espflash` 写入 `0x8000`；
-- 镜像使用 `-Copt-level=z`，产物 4,985,156 B，满足 5 MiB 载荷与 span 约束。
+- 镜像使用 `-Copt-level=z`，产物 5,132,612 B（span `0x4e5144`），满足 5 MiB 载荷与 span 约束。
 
 ### UART0 与输入
 
@@ -64,7 +63,7 @@
 
 ### 板级内存预算
 
-- 板级 SRAM 16 MiB，内核启动后堆约 9.16 MiB；默认 4096 线程容量会在启动末期耗尽堆；
+- 板级 PSRAM 16 MiB，内核启动后堆约 9.16 MiB；默认 4096 线程容量会在启动末期耗尽堆；
 - 实板在 `ax_net` 启动协议执行器时报 `RuntimeFailure(4)`（`NoMemory`）；
 - 预设设置 `AX_TASK_THREAD_CAPACITY=256`，通过 `axruntime` 构建期常量传给
   `TaskSystemConfig::with_thread_capacity`；未设置时保持默认；
@@ -95,15 +94,18 @@
 ## 验证
 
 ```bash
-cargo xtask starry build --preset esp32s31      # 通过；产出 Image 4,985,156 B + linux.size
-cargo xtask arceos build --preset esp32s31      # 通过（someboot 空内嵌）
+cargo fmt --all -- --check                             # 通过
+cargo xtask starry build --preset esp32s31            # 通过；Image 5,132,612 B，linux.size 4096 B，span 0x4e5144
+cargo xtask arceos build --preset esp32s31            # 通过；Image 1,294,584 B
 cargo xtask arceos test qemu --arch riscv32 -g rust   # 6/6
 cargo xtask arceos test qemu --arch riscv64 -g rust   # 6/6
-cargo xtask starry test qemu --arch riscv32           # 3/3（含 rv32-lowmem）
+cargo xtask starry test qemu --arch riscv32           # 4/4（含 rv32-lowmem）
 cargo xtask starry test qemu --arch riscv64 -c pid1    # 1/1
-cargo xtask test --since HEAD~1                        # 554 个 std 测试通过
-python3 scripts/esp32s31/board-test.py --build --rootfs out/rootfs.ext2  # 实板通过
+cargo xtask test --since dev                          # 62 packages 通过
+python3 scripts/esp32s31/board-test.py --rootfs out/rootfs.ext2  # 实板 PASS
 ```
+
+定向 clippy 检查：13 packages / 281 checks 全部通过。
 
 首次从厂商分区布局切换时需额外烧写分区表（本次实板验证未走该分支，沿用板上已有分区表）：
 
@@ -122,9 +124,10 @@ STARRY_RV32_BOARD_INIT_PASSED
 Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
 ```
 
-`board-test.py` 结果：prompt 19552 B 捕获；banner、initramfs、ext2 root、init marker OK；
-`echo` OK；uptime 首采样 `9.76 s`，循环采样至 `23.99 s`（1 次重采样）跨 13.42 s tick
-回绕；回绕后 `uname -a` OK；shell 持续响应，无失败签名。
+`board-test.py` 结果：banner、initramfs、ext2 root、init marker OK；`echo` OK；
+uptime 首采样 `9.31 s`，循环采样至 `22.21 s`（1 次重采样）跨 13.42 s tick 回绕；
+回绕后 `uname -a` OK；shell 持续响应，无失败签名。日志
+`target/esp32s31-starry/board-test.log` 大小 21,583 B。
 
 ## 范围与限制
 
