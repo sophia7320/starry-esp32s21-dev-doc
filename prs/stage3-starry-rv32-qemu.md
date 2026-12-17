@@ -57,26 +57,31 @@
   attach/detach/change 的 wall-clock 时间戳，以及未声明原始 syscall 的 `ENOSYS`；成功输出
   `STARRY_RV32_ABI_PASSED`。
 - `.github/ci/checks/starry.toml` 注册 `test-starry-riscv32-qemu`（`starry:riscv32`）执行
-  `starry test qemu --arch riscv32`；`scripts/test/ci_impact.py::ARCH_TARGETS` 增加
-  `riscv32 = "riscv32imac-unknown-none-elf"`，`scripts/test/ci_plan.py` 由它派生支持的
-  影响目标。
+  `starry test qemu --arch riscv32`；容器 `Dockerfile` 构建 `riscv32-softmmu`，preflight 与
+  `check-env.sh` 校验 `qemu-system-riscv32`，`check-env.sh` 校验 `rust-src`；RV32 使用自定义
+  JSON target 与 `-Z build-std`，不新增 rustup target。
+- `scripts/test/ci_impact.py::ARCH_TARGETS` 增加
+  `riscv32 = "riscv32imac-unknown-none-elf"`；`CI_IMPACT_ARCHES` 按各 OS 实际检查声明划分
+  （Starry 含 riscv32，ArceOS/AxVisor 不含），`scripts/test/ci_plan.py` 的
+  `SUPPORTED_IMPACT_TARGETS` 由它派生；`ci_suite` 对未注册架构路径回退到该 OS 已注册 QEMU
+  检查，并按路径架构过滤板级消费者。
 
 ## 验证
 
 ```bash
 cargo xtask starry test qemu --arch riscv32        # 3/3
 cargo xtask starry test qemu --arch riscv64 -c pid1 # 1/1
-python3 -m unittest scripts/test/test_ci_impact.py scripts/test/test_ci_plan.py scripts/test/test_ci_suite.py # 107 OK
-cargo xtask clippy --package starry-kernel         # 未完成：宿主缺少 aarch64-linux-musl-gcc
+python3 -m unittest scripts/test/test_ci_impact.py scripts/test/test_ci_plan.py scripts/test/test_ci_suite.py # 113 OK
+cargo xtask clippy --package starry-kernel         # 84/84 checks passed
 ```
 
 QEMU 日志：内核完成虚拟内存、设备与中断、调度器、pseudofs 与 `ax-net` 初始化后进入用户态；
-静态 init 输出成功标记；动态 shell 经 musl 重定位后输出成功标记；ABI 探针验证共享内存布局、wall-clock 时间戳与 `ENOSYS`。
+静态 init 输出成功标记；动态 shell 经 musl 重定位后输出成功标记；ABI 探针验证共享内存布局、wall-clock 时间戳与 `ENOSYS`。CI planner 回归测试覆盖 ArceOS riscv32 未注册路径回退与影响目标集合。
 
 ## 范围与限制
 
 - 覆盖三个 RV32 QEMU 用例（静态 init、动态 shell、ABI 探针）；RV32 LTP 与 RV32 ktest 未覆盖。
-- `cargo xtask clippy --package starry-kernel` 因宿主缺少 `aarch64-linux-musl-gcc` 未完成，其余 ABI 探针与 QEMU 用例已执行。
+- 容器镜像新增 `riscv32-softmmu` 与 `qemu-system-riscv32` 校验，需重新构建并发布；本地未执行镜像构建或发布。
 - 单 hart；RV32 SMP 未启用。
 - RV32 重定位未实现，用户程序必须是静态 `ET_EXEC`。
 - 板级 Starry 启动（内嵌 initramfs、CLIC 时间线、flash rootfs）属于阶段四。

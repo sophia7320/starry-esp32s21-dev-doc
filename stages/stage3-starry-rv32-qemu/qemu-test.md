@@ -81,10 +81,18 @@ auxv 提供 `AT_PHDR`/`AT_ENTRY`/`AT_BASE` → musl 完成重定位并执行脚�
 | `suite` | `kind = "starry-qemu"`、`arch = "riscv32"` |
 | `command` | `target/debug/tg-xtask starry test qemu --arch riscv32` |
 
+容器镜像 `container/Dockerfile` 的 QEMU `--target-list` 包含 `riscv32-softmmu`；
+`container/check-env.sh` 与 `.github/workflows/reusable-check-matrix.yml` 的
+`Preflight container` 校验 `qemu-system-riscv32`，`check-env.sh` 同时校验
+`rust-src`。RV32 构建使用自定义 JSON target 与 `-Z build-std`，不额外安装 rustup target。
+
 `scripts/test/ci_impact.py::ARCH_TARGETS` 增加
-`riscv32 = "riscv32imac-unknown-none-elf"`；`scripts/test/ci_plan.py` 的支持影响目标集合
-由 `ARCH_TARGETS` 派生。Starry 根包或 `test-suit/starryos` 的 RV32 改动会选中该 qemu 任务，
-命令失败直接使任务结论失败。
+`riscv32 = "riscv32imac-unknown-none-elf"`；`CI_IMPACT_ARCHES` 按 OS 实际检查声明划分
+影响目标（Starry 含 riscv32，ArceOS 与 AxVisor 不含），`scripts/test/ci_plan.py` 的
+`SUPPORTED_IMPACT_TARGETS` 由它派生。`scripts/test/ci_suite.py` 对未注册架构
+（如 ArceOS 的 riscv32 测试路径）回退到该 OS 已注册的 QEMU 检查，并按路径架构过滤
+板级消费者。Starry 根包或 `test-suit/starryos` 的 RV32 改动会选中该 qemu 任务，
+命令失败直接使任务结论失败。容器镜像的重新构建与发布由容器发布流程执行，本地未执行镜像构建。
 
 ## 7. 验证结果
 

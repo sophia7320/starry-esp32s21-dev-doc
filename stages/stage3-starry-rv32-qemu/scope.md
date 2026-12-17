@@ -14,7 +14,9 @@
   执行并输出成功标记；
 - ABI 用例 `rv32-abi`：静态 ELF32 探针验证共享内存状态布局、wall-clock 时间戳
   与原始 syscall `ENOSYS`；
-- 持续集成：`.github/ci/checks/starry.toml` 注册 `starry:riscv32` QEMU 任务。
+- 持续集成：`.github/ci/checks/starry.toml` 注册 `starry:riscv32` QEMU 任务；容器构建
+  `riscv32-softmmu` 并在 preflight/`check-env` 校验 `qemu-system-riscv32`；未注册架构
+  路径回退到已注册 OS QEMU 检查，影响目标按 OS 实际检查声明划分。
 
 ## 动态用户态机制
 

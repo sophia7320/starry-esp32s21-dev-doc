@@ -54,7 +54,7 @@
 4. 通过 `Sysno::new(raw_sysno)` 查 RISC-V32 Linux syscall 表；未声明编号返回 `ENOSYS`；
 5. 按 `Sysno` 分发处理。
 
-RISC-V32 Linux 7.2.10 表不声明旧编号 `io_getevents/4`、`renameat/38`、
+`syscalls 0.8.1` 的 RISC-V32 syscall 表（Linux v6.18 基线）不声明旧编号 `io_getevents/4`、`renameat/38`、
 `newfstatat/79`、`fstat/80`、`gettimeofday/169`、`wait4/260`，这些编号在 32 位上
 直接走 `Sysno::new` 失败路径返回 `ENOSYS`，不转换为其他系统调用。64 位目标保留
 这些 `Sysno` 变体及其分发分支。等待族重启判断在 32 位仅匹配 `waitid`，在 64 位匹配
@@ -75,5 +75,5 @@ arg4:arg3 → ((arg4 as u64) << 32) | arg3 as u64
 
 - `SyscallRestart::Allowed` 与 `RestartableInterruption` 区分普通错误与可重启中断；
 - `SA_RESTART` 处理沿用统一 syscall 返回路径；
-- 64 位构建保留同一函数签名的空分支（`Option<crate::StarryResult<isize>> = None`），
-  32 位差异不进入通用处理器。
+- 等待族重启判断按位宽选择：32 位匹配 `Sysno::waitid`，64 位匹配 `Sysno::wait4`/`Sysno::waitid`；
+  两者共用同一分发与返回路径。
