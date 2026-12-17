@@ -17,8 +17,9 @@
 | `fit_its` | `None`（不使用 FIT 打包） |
 | 构建后打包 | `AXBUILD_POST_BUILD=scripts/esp32s31/pack.py`，分区 `0x500000`，输出 `target/esp32s31-starry/` |
 
-产物：`target/riscv32imac-unknown-none-elf/release/starryos` 与 `starryos.bin`
-（`rust-objcopy -O binary`）。
+产物：`target/esp32s31-starry/Image` 与 `target/esp32s31-starry/linux.size`；
+链接产物为 `target/riscv32imac-unknown-none-elf/release/starryos`，`Image` 由构建后打包脚本
+从该 ELF 生成。
 
 ## 地址布局
 

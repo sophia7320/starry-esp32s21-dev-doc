@@ -26,7 +26,7 @@ flash 布局。
 
 | 文件 | 内容 |
 |---|---|
-| [scaffold.md](scaffold.md) | 现有板级预设、地址布局与复用行为 |
+| [scaffold.md](scaffold.md) | 板级预设、产物、地址布局与复用行为 |
 | [board-image-state.md](board-image-state.md) | 板级镜像现状与 init 查找失败路径 |
-| [required-changes.md](required-changes.md) | 待实现的语义变更 |
+| [required-changes.md](required-changes.md) | 板级实现与当前状态 |
 | [acceptance.md](acceptance.md) | 板级验收条件 |

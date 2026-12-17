@@ -118,8 +118,9 @@ pstore、fw-heap、OpenSBI 不进入内核内存图。
 | `cargo xtask arceos test qemu --arch riscv64 -g rust` | 6/6 用例通过 |
 | `cargo xtask starry test qemu --arch riscv32` | 3/3 用例通过（`rv32-abi`、`rv32-dynamic-shell`、`rv32-initramfs`） |
 | `cargo xtask starry test qemu --arch riscv32 -c rv32-lowmem` | 通过（32 MiB 内存，8.71 MiB 堆） |
-| `cargo xtask test` | 97 个包，全部通过 |
-| `cargo xtask clippy --package somehal --package ax-driver --package ax-task --package axfs-ng-vfs --package someboot --package axbuild --jobs 2` | 99 项检查全部通过 |
+| `cargo xtask test --since HEAD~1` | 554 个 std 测试通过（阶段 4 PR 验证记录） |
+| `cargo xtask clippy --package starry-kernel` | 84/84 检查通过（阶段 3 PR 验证记录） |
+| `cargo xtask clippy --package someboot --package somehal --package ax-driver` | 通过（阶段 2 PR 验证记录） |
 | `cargo xtask arceos build --preset esp32s31` | 通过（ELF32，入口 `0x50000000`） |
 | `cargo xtask starry build --preset esp32s31` | 通过（`target/esp32s31-starry/{Image,linux.size}`，4,985,156 B） |
 | `python3 scripts/esp32s31/board-test.py --build --rootfs out/rootfs.ext2` | 实板通过（banner、init 标记、ext2 root、tick 回绕、`uname`、稳定运行） |

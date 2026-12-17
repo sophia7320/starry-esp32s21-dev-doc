@@ -14,9 +14,11 @@
 |---|---|
 | `DEFAULT_THREAD_CAPACITY` | `4096` |
 | `RuntimeConfig::with_thread_capacity` | 提供覆盖入口 |
-| 当前调用方 | 无；所有构建使用默认值 |
+| 阶段 3 调用方 | 无；QEMU 预设未设置 `AX_TASK_THREAD_CAPACITY`，使用默认 `4096` |
 
-调度器按容量预分配线程键/成员表；板级 14.5 MiB 内存下 4096 的默认值需要阶段 4 评估。
+调度器按容量预分配线程键/成员表。阶段 4 板级预设设置 `AX_TASK_THREAD_CAPACITY=256`
+覆盖默认容量（见 `../stage4-starry-rv32-board/board-image-state.md`）；本阶段的 QEMU 构建
+仍使用默认 `4096`。
 
 ## 3. 单核配置
 
