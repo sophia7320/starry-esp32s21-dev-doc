@@ -56,7 +56,9 @@ StarryOS 板级布局：
 
 ## 4. Flash 分区表
 
-厂商表 `esp32-s31-linux/bootloader/partitions-esp32s31.csv`：
+当前板级分区表 `tgoskits/scripts/esp32s31/partition-table.csv`（在厂商表
+`esp32-s31-linux/bootloader/partitions-esp32s31.csv` 的基础上将 `linux` 从 4 MiB 扩展为
+5 MiB，`rootfs` 与 `data` 随之后移）：
 
 | 分区 | 偏移 | 大小 |
 |---|---|---|
@@ -76,7 +78,7 @@ StarryOS 板级布局：
 | 内核拷贝地址 | `0x50000000` |
 | 头 magic | `0x30 = "RISCV\0\0\0"`，`0x38 = 0x05435352` |
 | 内存跨度 | `u64 @ 0x10`；要求 `image_size <= span` 且 `0x50000000 + span <= 0x50E80000` |
-| 清单位置 | `linux` 分区末 12 B（`0x70F000 + 0xFF4`） |
+| 清单位置 | `linux` 分区末 12 B（`0x70F000 + 0xFF4`；阶段 2 的 4 MiB 分区为 `0x60F000 + 0xFF4`） |
 | 清单格式 | `{magic 0x455A4953, image_size, crc32}`；CRC32 覆盖 `image_size` 字节，初值 0 |
 
 ## 6. 写入条目
@@ -89,7 +91,7 @@ StarryOS 板级布局：
 | `0x10000` | `opensbi.bin` | 仅整包 |
 | `0x50000` | `s31-linux-loader.bin` | 仅整包 |
 | `0x210000` | `Image` | 常规内核更新 |
-| `0x70F000` | `linux.size` | 必须最后写入 |
+| `0x70F000` | `linux.size` | 必须最后写入；阶段 2 的 4 MiB 分区为 `0x60F000` |
 | `0x710000` | `rootfs.squashfs` | 仅整包 |
 
 ## 7. 社区 Linux 发布数据

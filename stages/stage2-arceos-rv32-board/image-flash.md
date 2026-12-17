@@ -22,7 +22,7 @@ someboot RV32 的 `.head.text` 提供标准 RISC-V Image 头：
 
 | 项 | 值 |
 |---|---|
-| 位置 | `linux` 分区末 12 字节（`0x70F000 + 0xFF4`） |
+| 位置 | `linux` 分区末 12 字节（`0x60F000 + 0xFF4`） |
 | 结构 | `struct { u32 magic; u32 image_size; u32 image_crc32; }`（小端） |
 | magic | `0x455A4953`（`"SIZE"`） |
 | CRC | `esp_rom_crc32_le(0, image, image_size)`，覆盖 `image_size` 字节 |
@@ -43,23 +43,23 @@ someboot RV32 的 `.head.text` 提供标准 RISC-V Image 头：
 
 | 地址 | 产物 | 说明 |
 |---|---|---|
-| `0x210000` | `Image` | 5 MiB `linux` 分区 |
-| `0x70F000` | `linux.size` | 分区末 4 KiB，最后写入 |
+| `0x210000` | `Image` | 4 MiB `linux` 分区 |
+| `0x60F000` | `linux.size` | 分区末 4 KiB，最后写入 |
 
 完整发布包还包含 bootloader（`0x2000`）、分区表（`0x8000`）、OpenSBI（`0x10000`）、
-loader（`0x50000`）与 rootfs（`0x710000`）；具体数据见 `global-data.md`。
+loader（`0x50000`）与 rootfs（`0x610000`）；具体数据见 `global-data.md`。
 
 ## 5. 尺寸约束
 
-`linux` 分区 5 MiB（阶段四扩展，见 `scripts/esp32s31/partition-table.csv`），可用载荷 = 5 MiB − 12 B。StarryOS 默认 `opt-level=3` 产物超出该上限，
-板级预设因此使用 `-Copt-level=z`。ArceOS hello 构建不触发该限制。
+本阶段沿用厂商分区表（`esp32-s31-linux/bootloader/partitions-esp32s31.csv`）的 4 MiB
+`linux` 分区，可用载荷 = 4 MiB − 12 B；预设 `ESP32S31_PARTITION_SIZE` 为 `0x400000`。
+ArceOS hello 构建满足该限制。
 
 ## 6. 打包
 
 - `someboot` 入口与链接脚本决定 Image 头与镜像末尾；
 - 清单由构建产物计算 CRC32 后写入 `linux.size`；
-- `demo/pack.py` 是同一契约的参考实现（`PART_SIZE = 0x400000`、
-  `FLASH_MANIFEST = 0x60F000`，对应 4 MiB 厂商分区；板级 5 MiB 分区清单为 `0x70F000`）；
+- `demo/pack.py` 是同一契约的参考实现（`PART_SIZE = 0x400000`、`FLASH_MANIFEST = 0x60F000`）；
 - `tgoskits` 侧不提供独立打包脚本，构建后按上述偏移与清单格式封装。
 
 ## 7. 刷写
@@ -78,7 +78,7 @@ loader（`0x50000`）与 rootfs（`0x710000`）；具体数据见 `global-data.m
 - `scripts/esp32s31/pack.py`：objcopy 生成 `Image`，校验 RISC-V Image 头（`0x30`/`0x38`）、
   内存跨度与分区容量，写入 4096 字节 `linux.size`（末 12 字节清单）；
 - 输出目录由 `ESP32S31_OUT_SUBDIR` 指定（ArceOS 为 `target/esp32s31-arceos`）；
-- `ESP32S31_PARTITION_SIZE` 由预设给出（阶段二为 `0x400000`）。
+- `ESP32S31_PARTITION_SIZE` 由预设给出（`0x400000`）。
 
 ```bash
 cargo xtask arceos build --preset esp32s31

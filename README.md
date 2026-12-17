@@ -8,31 +8,31 @@ ArceOS RV32 QEMU → ArceOS RV32 ESP32-S31 板级 → Starry RV32 QEMU → Starr
 
 ## 当前阶段
 
-阶段 3 已完成 A-6 验收（静态测试程序 + 动态 musl `/bin/sh`）；阶段 4 未开始。
+阶段 3 已完成 A-6 验收（静态测试程序 + 动态 musl `/bin/sh`）；阶段 4 实板验证通过
+（ext2 rootfs 启动、板级自动化板测、32 位 tick 回绕稳定性），flash rootfs 未实现。
 
 | 阶段 | 文档 | 内容 | 状态 |
 |---|---|---|---|
 | 1 | [stage1-arceos-rv32-qemu/](stages/stage1-arceos-rv32-qemu/README.md) | 板无关 RV32：target、ax-atomic、axcpu、someboot/somehal、ArceOS QEMU | 完成并验证 |
 | 2 | [stage2-arceos-rv32-board/](stages/stage2-arceos-rv32-board/README.md) | ESP32-S31 板级：内置 DTB、CLIC、SBI console、ArceOS 预设、打包契约 | 完成并验证（构建） |
 | 3 | [stage3-starry-rv32-qemu/](stages/stage3-starry-rv32-qemu/README.md) | Starry RV32：32 位 ABI、QEMU 预设、静态/动态用户态 | 完成（A-6：静态 init + 动态 musl `/bin/sh`） |
-| 4 | [stage4-starry-rv32-board/](stages/stage4-starry-rv32-board/README.md) | Starry 板级启动、用户态 init、flash rootfs | 进行中：内置 initramfs、线程容量预算；实板待复验 |
+| 4 | [stage4-starry-rv32-board/](stages/stage4-starry-rv32-board/README.md) | Starry 板级启动、用户态 init、flash rootfs | 实板验证通过：ext2 rootfs 启动、板级自动化板测；flash rootfs 未实现 |
 
 各阶段 PR 文案见 [prs/](prs/README.md)：阶段 1 [rcore-os#3318](https://github.com/rcore-os/tgoskits/pull/3318)，
 阶段 2 [rcore-os#3368](https://github.com/rcore-os/tgoskits/pull/3368)，
-阶段 3 [rcore-os#3375](https://github.com/rcore-os/tgoskits/pull/3375)；均按堆叠顺序合并。
+阶段 3 [rcore-os#3375](https://github.com/rcore-os/tgoskits/pull/3375) 已提交，均按堆叠顺序合并；
+阶段 4 为 DRAFT，尚未提交。
 
 ## 仓库与分支
 
 | 项 | 值 |
 |---|---|
 | 仓库 | `tgoskits` |
-| 上游基线 | `rcore-os/tgoskits` `dev`，`e6d8b09a1` |
-| 阶段 1 分支 | `feat/riscv32-qemu-bringup`，远端 HEAD `65a95abd2` |
-| PR | [#3318](https://github.com/rcore-os/tgoskits/pull/3318)，`OPEN` / `MERGEABLE` / `BLOCKED`（等待重新审查） |
-| 当前分支 | `feat/esp32s31-arceos-bringup`，本地 HEAD `50612735f`，未推送 |
-| 工作区 | 干净，仅未跟踪的 `.codegraph/` |
-
-当前分支包含阶段 1 的合并结果（上游 `dev` 已并入）以及阶段 2、3 的板级与 Starry 改动。
+| 上游基线 | `rcore-os/tgoskits` `dev` |
+| 阶段 1 | 分支 `feat/riscv32-qemu-bringup`；PR [#3318](https://github.com/rcore-os/tgoskits/pull/3318)，`OPEN` / `MERGEABLE` |
+| 阶段 2 | 分支 `feat/esp32s31-arceos-bringup`；PR [#3368](https://github.com/rcore-os/tgoskits/pull/3368)，`OPEN` / `MERGEABLE` |
+| 阶段 3 | 分支 `feat/starry-rv32-qemu`；PR [#3375](https://github.com/rcore-os/tgoskits/pull/3375)，`OPEN` / `MERGEABLE` |
+| 阶段 4 | 分支 `feat/starry-rv32-board`；PR 文案 DRAFT，未提交 |
 
 ## 平台约定
 
@@ -75,7 +75,10 @@ flowchart LR
 | 例外委托 | `MEDELEG=0xb100`：U-ecall、取指/load/store page fault |
 | 其他 | F 无 D、软浮点；无 Zicbom；`fence.i` 不失效 I-cache |
 
-### Flash 分区（厂商分区表，未修改）
+### Flash 分区（当前板级分区表）
+
+当前板级分区表在厂商表基础上把 `linux` 扩展为 5 MiB，`rootfs` 与 `data` 随之后移；
+厂商表 `linux` 为 4 MiB（阶段 2 分支沿用，清单偏移 `0x60F000`）。
 
 | 分区 | 偏移 | 大小 |
 |---|---|---|
@@ -113,11 +116,15 @@ pstore、fw-heap、OpenSBI 不进入内核内存图。
 |---|---|
 | `cargo xtask arceos test qemu --arch riscv32 -g rust` | 6/6 用例通过 |
 | `cargo xtask arceos test qemu --arch riscv64 -g rust` | 6/6 用例通过 |
-| `cargo xtask starry test qemu --arch riscv32 -c rv32-initramfs` | 1/1 用例通过 |
+| `cargo xtask starry test qemu --arch riscv32` | 3/3 用例通过（`rv32-abi`、`rv32-dynamic-shell`、`rv32-initramfs`） |
+| `cargo xtask starry test qemu --arch riscv32 -c rv32-lowmem` | 通过（32 MiB 内存，8.71 MiB 堆） |
 | `cargo xtask test` | 97 个包，全部通过 |
 | `cargo xtask clippy --package somehal --package ax-driver --package ax-task --package axfs-ng-vfs --package someboot --package axbuild --jobs 2` | 99 项检查全部通过 |
 | `cargo xtask arceos build --preset esp32s31` | 通过（ELF32，入口 `0x50000000`） |
-| `cargo xtask starry build --preset esp32s31` | 通过（`starryos`、`starryos.bin`） |
+| `cargo xtask starry build --preset esp32s31` | 通过（`target/esp32s31-starry/{Image,linux.size}`，4,985,156 B） |
+| `python3 scripts/esp32s31/board-test.py --build --rootfs out/rootfs.ext2` | 实板通过（banner、init 标记、ext2 root、tick 回绕、`uname`、稳定运行） |
 | `cargo fmt --all` | 通过 |
 
-未验证项：ESP32-S31 实板启动、实板中断/串口时间线、flash 写入流程。
+实板已验证 ext2 rootfs 启动、CLIC timer、UART RX 输入与 32 位 tick 回绕后的运行稳定性。
+未验证项：flash rootfs、`data` 分区写入与 UBIFS、ext2 窗口失败时回退内置 initramfs root、
+`board-test.py --partition-table` 首次分区表烧写分支。
