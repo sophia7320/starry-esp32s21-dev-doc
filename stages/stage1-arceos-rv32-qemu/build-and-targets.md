@@ -47,35 +47,42 @@ RV32 内核不在宿主安装 std target；`build-std` 用 `rust-src` 组件按�
 ArceOS 应用配置 `apps/arceos/helloworld/qemu-riscv32.toml`：
 `-machine virt -cpu rv32 -m 256M -smp 1 -nographic -serial mon:stdio`，成功匹配 `Hello, world!`。
 
-## 5. QEMU 启动参数降级
+## 5. QEMU 直接启动参数交接
 
-`ostool` 0.32 拒绝 RV32 的 direct host initramfs/cmdline 交接。处理流程：
+`ostool 0.33.1` 原生支持 RV32 的 direct host initramfs/cmdline handoff。处理流程：
 
 ```mermaid
 flowchart LR
   A[载入 QemuConfig] --> B[注入 backtrace map]
   B --> C[run_qemu_captured]
-  C --> D{target stem 以 riscv32 开头?}
-  D -- 是 --> E[boot.initramfs → -initrd<br/>boot.cmdline → -append]
-  D -- 否 --> F[保持字段]
-  E --> G[ostool run_qemu]
-  F --> G
+  C --> D[boot.initramfs / boot.cmdline 保留在 QemuConfig]
+  D --> E[ostool run_qemu]
+  E --> F[QEMU -initrd / -append]
+  F --> G[QEMU /chosen 交给 someboot]
 ```
 
 实现要点：
 
-- `execution/qemu/boot.rs::apply_riscv32_direct_boot_args(qemu, target)`：用
-  `Path::file_stem` 取目标名，兼容 `riscv32imac-unknown-none-elf` 与
-  `.../riscv32gc-unknown-linux-musl.json` 两种形式；
-- 转换使用 `Option::take()`，重复调用无副作用；
-- 调用点位于 `context::run_qemu_captured`：`run_qemu`、`run_qemu_with_axtest_coverage`、
-  `run_prepared_qemu` 的共同出口，且在 backtrace map 注入之后（map 注入可能创建 initramfs，
-  必须先注入再降级）；
+- 依赖 crates.io `ostool 0.33.1`，不 vendor、不 patch。
+- `axbuild` 不按目标架构改写 `boot.initramfs` 或 `boot.cmdline`，也不向 `qemu.args`
+  注入对应的 `-initrd`/`-append`。
+- `context::run_qemu_captured`、`run_qemu_with_axtest_coverage`、`run_prepared_qemu`
+  将 `QemuConfig` 直接交给 `ostool::run::qemu::run_qemu`；ostool 为 direct 内核加载路径
+  生成 QEMU 的 `-initrd` 与 `-append` 参数。
+- backtrace map 注入在调用 ostool 之前完成；map 注入创建的 initramfs 继续通过
+  `boot.initramfs` 传递。
 - QEMU 把 `-initrd`/`-append` 写入 `/chosen`，someboot 从
   `/chosen/linux,initrd-start` 与 `linux,initrd-end` 读取归档范围。
 
+### ostool 本机服务
+
+- `ostool 0.33.1` 的 QEMU、U-Boot 和开发板 runner 依赖每用户本机服务。
+- `axbuild` 在 runner 调用前检查本机服务：已有可用服务时直接复用；否则在 `tg-xtask`
+  进程内启动 `ostool_service::lifecycle::run()`，随命令进程退出而结束。
+- 宿主机不需要安装 `ostool` CLI。
+
 ## 6. 不变量
 
-- 任一 QEMU 启动路径最多执行一次有效降级；空字段不生成参数。
-- 非 riscv32 目标完全不受影响。
-- 降级发生在 `to_bin`、ELF 产物准备与 symbol map 生成之后，不改变构建产物。
+- 所有架构的 QEMU 直接启动参数走同一条 ostool 原生交接路径，不存在按架构分支的降级逻辑。
+- 空的 `boot.initramfs` 或 `boot.cmdline` 不生成 QEMU 参数。
+- 参数交接发生在 `to_bin`、ELF 产物准备与 symbol map 生成之后，不改变构建产物。

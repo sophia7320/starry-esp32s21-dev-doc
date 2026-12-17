@@ -22,7 +22,7 @@ cargo xtask test
 
 | 文件 | 内容 |
 |---|---|
-| [build-and-targets.md](build-and-targets.md) | axbuild 架构描述、裸机/std 构建、QEMU 启动参数降级 |
+| [build-and-targets.md](build-and-targets.md) | axbuild 架构描述、裸机/std 构建、QEMU 直接启动参数交接 |
 | [ax-atomic.md](ax-atomic.md) | 无原生 64 位原子目标的后端与特性约束 |
 | [axcpu.md](axcpu.md) | RISC-V 共享层、Sv32、陷阱、浮点、TLS、lockdep |
 | [someboot-somehal.md](someboot-somehal.md) | 启动镜像布局、SBI 控制台、串口/PLIC/CLINT |
