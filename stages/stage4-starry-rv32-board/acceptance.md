@@ -27,17 +27,36 @@
 
 ## 4. 自动化板测
 
-完整流程：
+完整流程（首次从厂商分区布局切换时烧写分区表）：
 
 ```bash
 cargo xtask starry build --preset esp32s31
+./scripts/esp32s31/extract-userland.sh <squashfs-or-flash> [offset] out/userland
 ./scripts/esp32s31/make-ext2-rootfs.sh out/userland out/rootfs.ext2 0x200000
+python3 scripts/esp32s31/board-test.py \
+    --partition-table scripts/esp32s31/partition-table.bin \
+    --rootfs out/rootfs.ext2
+```
+
+也可先单独写入分区表：
+
+```bash
+espflash write-bin -c esp32s31 -p /dev/ttyUSB0 -B 921600 0x8000 \
+    scripts/esp32s31/partition-table.bin
+```
+
+分区表已写入后的常用烧写命令：
+
+```bash
 python3 scripts/esp32s31/board-test.py --rootfs out/rootfs.ext2
 ```
 
-脚本复位实板后校验 StarryOS RV32 banner、内核初始化日志、内置 initramfs、ext2 只读根挂载、
-用户态 init 标记 `STARRY_RV32_BOARD_INIT_PASSED`，再通过串口 shell 执行 `echo`、
-两次 `cat /proc/uptime`（间隔覆盖 `13.42 s` 32 位 tick 回绕）、`uname -a` 与稳定标记；
+脚本在任何烧写前校验串口可打开、波特率可解析、`espflash` 可执行、日志路径可写，
+并校验 `Image` 的 RISC-V 头 magic/span/5 MiB 载荷上限与 `linux.size` 恰好 4096 字节及
+magic/大小/CRC32。复位实板后校验 StarryOS RV32 banner、内核初始化日志、内置 initramfs、
+ext2 只读根挂载、用户态 init 标记 `STARRY_RV32_BOARD_INIT_PASSED`，再通过串口 shell
+执行 `echo`，循环采样 `cat /proc/uptime` 直到跨过 `13.42 s` 32 位 tick 回绕
+（显式断言首采样 `< 13.42 s`、末采样 `> 13.42 s`，带超时），再执行 `uname -a` 与稳定标记；
 日志中的 panic、未知 trap、未路由 CLIC 输入、init 查找失败与 `RuntimeFailure(4)` 判定失败。
 完整串口日志写入 `target/esp32s31-starry/board-test.log`。
 
@@ -47,8 +66,9 @@ python3 scripts/esp32s31/board-test.py --rootfs out/rootfs.ext2
 boot: prompt reached in 19552 captured bytes
 boot: banner, initramfs, ext2 root, init marker OK
 shell: builtin echo OK
-timer: first uptime 9.91s; waiting past tick wrap
-timer: uptime advanced to 31.94s past the 13.42s tick wrap
+timer: first uptime 9.76s
+timer: uptime sample 23.99s
+timer: uptime crossed the 13.42s tick wrap in 1 resample(s): 9.76s -> 23.99s
 userspace: dynamic BusyBox uname OK after tick wrap
 stability: shell responsive after userspace command
 PASS: board validation log saved to target/esp32s31-starry/board-test.log
@@ -56,3 +76,10 @@ PASS: board validation log saved to target/esp32s31-starry/board-test.log
 
 其中 `uname -a` 输出 `Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux`，
 `/proc/uptime` 跨 32 位 tick 回绕后继续递增；子进程退出后 shell 继续响应。
+
+### 未实板验证项
+
+- ext2 flash 窗口缺失或校验失败时回退内置 initramfs root 的分支已实现，但本次实板验证
+  走的是有效 ext2 rootfs，未触发该回退；
+- `board-test.py --partition-table` 烧写分区表分支未在本次实板验证中使用，本次沿用板上
+  已写入的分区表。

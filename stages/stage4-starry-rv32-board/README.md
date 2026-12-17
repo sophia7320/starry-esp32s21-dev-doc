@@ -15,7 +15,7 @@
 | 板级低内存 QEMU 回归 | `rv32-lowmem` 通过（32 MiB 内存，8.71 MiB 堆） |
 | 板级控制台 | `ttyS0` 回退；输出走 HAL/SBI，输入来自 UART0 RX 中断 |
 | ext2 rootfs | 实板验证：flash 窗口只读挂载 ext2，`/init` 输出 `STARRY_RV32_BOARD_INIT_PASSED` 后 `exec /bin/sh`（`~ #`） |
-| 控制台输入 | CLIC 输入 32（矩阵源 9）触发 UART RX 中断；单键回显约 23 ms |
+| 控制台输入 | CLIC 输入 32（矩阵源 9）触发 UART RX 中断；单键回显约 0.13 s |
 | flash rootfs | 未实现 |
 | 运行稳定性 | 64 位 tick 域与 riscv32 离线内核根已修复；uptime 跨 13.42 s tick 回绕后 `uname` 与 shell 正常 |
 

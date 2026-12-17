@@ -80,13 +80,17 @@
 
 ### 板级自动化验证
 
-- `scripts/esp32s31/board-test.py` 校验清单 CRC 后按顺序烧写 rootfs、`Image` 与清单；
+- `scripts/esp32s31/board-test.py` 在任何烧写前校验串口可打开、波特率可解析、
+  `espflash` 可执行与日志路径可写，并校验 `Image` 的 RISC-V 头 magic/span/5 MiB
+  载荷上限以及 `linux.size` 恰好 4096 字节、magic、镜像大小与 CRC32；全部通过后才按顺序
+  烧写可选分区表、可选 rootfs、`Image` 与清单；
 - 通过 CP210x DTR/RTS 复位进入正常启动，捕获 115200 8N1 串口日志并写入
   `target/esp32s31-starry/board-test.log`；
 - 验收项：StarryOS RV32 banner、内核初始化日志、内置 initramfs、ext2 只读根挂载、
-  用户 init 标记、串口 shell、两次 `cat /proc/uptime` 跨 13.42 s 32 位 tick 回绕、
-  回绕后 `uname -a` 动态执行与稳定标记；扫描 panic、未知 trap、未路由 CLIC 输入、
-  init 查找失败与 `RuntimeFailure(4)`。
+  用户 init 标记、串口 shell、循环采样 `/proc/uptime` 直至跨过 13.42 s 32 位 tick 回绕
+  （显式断言首采样 `< 13.42 s`、末采样 `> 13.42 s`，带超时）、回绕后 `uname -a`
+  动态执行与稳定标记；扫描 panic、未知 trap、未路由 CLIC 输入、init 查找失败与
+  `RuntimeFailure(4)`。
 
 ## 验证
 
@@ -98,7 +102,15 @@ cargo xtask arceos test qemu --arch riscv64 -g rust   # 6/6
 cargo xtask starry test qemu --arch riscv32           # 3/3（含 rv32-lowmem）
 cargo xtask starry test qemu --arch riscv64 -c pid1    # 1/1
 cargo xtask test --since HEAD~1                        # 554 个 std 测试通过
-python3 scripts/esp32s31/board-test.py --rootfs out/rootfs.ext2  # 实板通过
+python3 scripts/esp32s31/board-test.py --build --rootfs out/rootfs.ext2  # 实板通过
+```
+
+首次从厂商分区布局切换时需额外烧写分区表（本次实板验证未走该分支，沿用板上已有分区表）：
+
+```bash
+python3 scripts/esp32s31/board-test.py \
+    --partition-table scripts/esp32s31/partition-table.bin \
+    --rootfs out/rootfs.ext2
 ```
 
 实板串口关键输出：
@@ -111,8 +123,8 @@ Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
 ```
 
 `board-test.py` 结果：prompt 19552 B 捕获；banner、initramfs、ext2 root、init marker OK；
-`echo` OK；uptime `9.91 s -> 31.94 s` 跨 13.42 s tick 回绕；回绕后 `uname -a` OK；
-shell 持续响应，无失败签名。
+`echo` OK；uptime 首采样 `9.76 s`，循环采样至 `23.99 s`（1 次重采样）跨 13.42 s tick
+回绕；回绕后 `uname -a` OK；shell 持续响应，无失败签名。
 
 ## 范围与限制
 
@@ -125,3 +137,5 @@ shell 持续响应，无失败签名。
 - BusyBox 无 job control（`can't access tty`）。
 - 分区表变更需要重新烧写分区表，并把 rootfs 写入 `0x710000`；生成 rootfs 需使用更新后的
   脚本以包含 `/init`。
+- 已实现但未实板验证的分支：ext2 flash 窗口缺失或校验失败时回退内置 initramfs root；
+  `board-test.py --partition-table` 首次分区表烧写分支（本次沿用板上已写入的分区表）。
