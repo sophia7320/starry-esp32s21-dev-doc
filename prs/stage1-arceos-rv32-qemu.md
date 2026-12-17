@@ -45,6 +45,7 @@ ESP32-S31 是 32 位 RISC-V SoC。板级 StarryOS 移植前，需要先让通用
 | `cb35c7180` | `refactor(somehal): share RISC-V backend under riscv` |
 | `f8e54d2f8` | `refactor(axbuild): run RV32 QEMU handoff through raw args` |
 | `a28b886d4` | `fix: declare ax-atomic publish version` |
+| `a652f8f3b` | `fix(axcpu): reset fcsr when clearing RV32 FP state` |
 
 PR 保持单个内聚单元：RV32 功能链路需要这些改动一起才能进入 QEMU 测试；不在功能链路上继续拆分独立 PR。
 
@@ -55,7 +56,8 @@ PR 保持单个内聚单元：RV32 功能链路需要这些改动一起才能进
   - 32 位 `FpState` 和 `fcsr`；
   - `fsw`/`flw`、`fmv.w.x`；
   - 删除 `fp-simd is not implemented yet` 限制。
-- 增加 task-yield 使用的 RV32 浮点探针。
+  - `FS::Initial` 切换清零 FP 寄存器并复位 `fcsr`。
+- 增加 task-yield 使用的 RV32 浮点探针，覆盖寄存器保存与初始状态隔离。
 
 ### TLS
 
@@ -146,6 +148,7 @@ PR 保持单个内聚单元：RV32 功能链路需要这些改动一起才能进
 
 ### 测试套件
 
+- RV32 `task-yield` 浮点探针验证寄存器保存与 `FS::Initial` 的 `fcsr` 初始状态隔离。
 - RV32 batch 使用 `-smp 1`、`max_cpu_num = 1`。
 - 单核 RV32 显式跳过 SMP-only 用例，而不是 panic：
   - `mem-stage1-transition`

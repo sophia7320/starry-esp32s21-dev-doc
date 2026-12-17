@@ -76,7 +76,7 @@
 - `switch_to(next)`：
   1. 若当前 `sstatus.FS == Dirty`，保存当前状态并把 `self.fs` 置 `Clean`；
   2. 若 next 为 `Clean`/`Initial`，先置 `FS = Dirty` 再恢复寄存器（kernel 上下文可能为 `Off`）；
-  3. 按 next 的 `FS` 恢复（`Initial` 清零，`Off` 跳过）；
+  3. 按 next 的 `FS` 恢复（`Initial` 清零 FP 寄存器并将 `fcsr` 复位为 0，`Off` 跳过）；
   4. 写回 `sstatus.FS`；
 - FP 状态只在调度切面切换，陷阱路径不单独保存寄存器。
 
