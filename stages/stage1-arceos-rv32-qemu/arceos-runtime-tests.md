@@ -49,7 +49,7 @@
 其他 32 位适配：`timespec` 使用 32 位安全构造；task-yield 的 raw-lock 竞争检查只在 SMP
 配置执行（单核持有者关抢占后不可被抢占）。
 
-## 4. 验收
+## 4. QEMU 验收
 
 ```bash
 cargo xtask arceos test qemu --arch riscv32 -g rust

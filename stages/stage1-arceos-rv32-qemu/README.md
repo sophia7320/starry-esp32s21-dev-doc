@@ -7,16 +7,22 @@
 
 | 项 | 状态 |
 |---|---|
-| RV32 单核 QEMU 测试 | `6/6` 通过 |
+| RV32 单核 QEMU 测试 | `6/6` 通过（SMP-only 用例显式跳过） |
 | RV64 完整 QEMU 测试 | `6/6` 通过 |
-| 宿主 std 测试 | 97 个包全部通过 |
-| 受影响包 clippy | 通过 |
+| `cargo fmt --all` | 通过 |
+| `cargo publish --workspace --dry-run --no-verify` | 通过 |
+| `cargo xtask clippy --since origin/dev` | 未通过：被 `bitmaps@3.2.1` 未批准未来不兼容诊断阻断（非本阶段改动引入） |
 
 ```bash
 cargo xtask arceos test qemu --arch riscv32 -g rust
 cargo xtask arceos test qemu --arch riscv64 -g rust
-cargo xtask test
+cargo fmt --all
+cargo publish --workspace --dry-run --no-verify
 ```
+
+阶段 1 PR 记录通过的检查为上述 QEMU batch、格式检查与发布预检。定向包 clippy 与
+`cargo xtask test` 未记录通过结果，不作为本阶段验收项；全量 clippy 的失败来自依赖
+未来不兼容检查，不是本阶段代码的诊断。详见 `prs/stage1-arceos-rv32-qemu.md` 的“测试验证”。
 
 ## 文件
 
