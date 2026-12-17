@@ -49,7 +49,44 @@
 运行路径：内核解析脚本 shebang → 加载动态 `/bin/sh` 与 `PT_INTERP` 解释器 →
 auxv 提供 `AT_PHDR`/`AT_ENTRY`/`AT_BASE` → musl 完成重定位并执行脚本。
 
-## 5. 验证结果
+## 5. ABI 回归用件
+
+`test-suit/starryos/qemu/standard/rv32-abi/`：
+
+| 文件 | 内容 |
+|---|---|
+| `src/main.c` | 无 libc 的 RV32 静态探针源码 |
+| `linker.ld` | 固定 `0x10000` 布局，ELF 头与 `.text` 位于同一 `PT_LOAD` |
+| `root/init` | 由 `clang --target=riscv32-unknown-elf` 构建的静态 ELF32 |
+| `qemu-riscv32.toml` | 成功匹配 `STARRY_RV32_ABI_PASSED`，失败匹配 panic/`STARRY_RV32_ABI_FAILED` |
+| `host-initramfs.toml` | 以 `root/` 为 initramfs |
+
+探针依次验证：
+
+- `clock_settime64(CLOCK_REALTIME)` 设置 6e9 / 6.5e9 / 7e9 秒后，
+  `shmget`/`shmat`/`shmdt` 分别令 `shm_ctime`/`shm_atime`/`shm_dtime`
+  记录对应 wall-clock 秒；
+- `shmctl(IPC_STAT)` 与 `shmctl(SHM_STAT)` 按 84 字节 `shmid64_ds` 布局填写字段，
+  且 84..96 字节哨兵未被改写；
+- 原始 syscall `4`、`38`、`79`、`80`、`169`、`260` 均返回 `-ENOSYS`；
+- 失败时输出 `ABI_CHECK_FAILED: <条件>` 与 `STARRY_RV32_ABI_FAILED`。
+
+## 6. 持续集成
+
+`.github/ci/checks/starry.toml` 注册 `test-starry-riscv32-qemu`：
+
+| 项 | 值 |
+|---|---|
+| `impact_targets` | `["starry:riscv32"]` |
+| `suite` | `kind = "starry-qemu"`、`arch = "riscv32"` |
+| `command` | `target/debug/tg-xtask starry test qemu --arch riscv32` |
+
+`scripts/test/ci_impact.py::ARCH_TARGETS` 增加
+`riscv32 = "riscv32imac-unknown-none-elf"`；`scripts/test/ci_plan.py` 的支持影响目标集合
+由 `ARCH_TARGETS` 派生。Starry 根包或 `test-suit/starryos` 的 RV32 改动会选中该 qemu 任务，
+命令失败直接使任务结论失败。
+
+## 7. 验证结果
 
 ```bash
 cargo xtask starry test qemu --arch riscv32
@@ -58,6 +95,7 @@ cargo xtask starry test qemu --arch riscv32
 ```text
 qemu
 └── qemu
+    ├── rv32-abi
     ├── rv32-dynamic-shell
     └── rv32-initramfs
 ...
@@ -65,10 +103,12 @@ Enter user space: ip=0x10000, sp=0x5fffff40
 STARRY_RV32_INIT_PASSED
 ...
 STARRY_RV32_DYNAMIC_SH_PASSED
-result: 2/2 case(s) passed
+...
+STARRY_RV32_ABI_PASSED
+result: 3/3 case(s) passed
 ```
 
-## 5. 启动日志要点
+## 8. 启动日志要点
 
 - 虚拟内存管理、MMU 与 aspace 初始化完成；
 - 设备与中断、调度器初始化完成；

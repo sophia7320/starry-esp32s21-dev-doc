@@ -5,13 +5,16 @@
 ## 已完成
 
 - RV32 内核构建与启动（Sv32、trap、调度、pseudofs、net 初始化）；
-- 32 位 syscall 入口、旧编号 syscall、64 位参数寄存器对；
-- `ShmidDs` time64 布局与 IPC_SET 时间语义；
+- 32 位 syscall 入口、RISC-V32 Linux syscall 表（未声明编号返回 `ENOSYS`）、64 位参数寄存器对；
+- `IpcPerm`（36/48 字节）与 `ShmidDs`（84/112 字节）Linux 布局断言，`shm_atime`/`shm_dtime`/`shm_ctime` 使用 wall-clock 秒；
 - 静态 ELF32 用户程序加载与 16 字节初始栈对齐；
 - `/chosen` initramfs 交接与 host initramfs 所有权转移；
 - 静态用例 `rv32-initramfs`：静态 ELF32 init 输出成功标记；
 - 动态用例 `rv32-dynamic-shell`：`#!/bin/sh` 脚本经动态 BusyBox（musl riscv32-sf）
-  执行并输出成功标记。
+  执行并输出成功标记；
+- ABI 用例 `rv32-abi`：静态 ELF32 探针验证共享内存状态布局、wall-clock 时间戳
+  与原始 syscall `ENOSYS`；
+- 持续集成：`.github/ci/checks/starry.toml` 注册 `starry:riscv32` QEMU 任务。
 
 ## 动态用户态机制
 

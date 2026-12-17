@@ -9,25 +9,39 @@
 | 64 位 | `linux_raw_sys::general::timespec` |
 | 32 位 | `linux_raw_sys::general::__kernel_timespec`（time64） |
 
-旧编号 syscall 在 32 位上使用 time64/`*64` 结构；处理器按该位宽取最宽表示。
+32 位 time64 结构由 `*64` 入口使用；处理器按该位宽取最宽表示。
 
-## 2. ShmidDs
+## 2. IPC 权限与 ShmidDs
 
-`os/StarryOS/kernel/src/ipc/shm.rs` 采用 Linux `shmid64_ds` 的 time64 形式：
+`os/StarryOS/kernel/src/ipc/permission.rs` 的 `IpcPerm` 按 Linux `ipc64_perm` 布局：
 
-| 字段 | 类型 |
-|---|---|
-| `shm_perm` | `IpcPerm` |
-| `shm_segsz` | `__kernel_size_t` |
-| `__pad1` | 仅 32 位：`u32`（对齐 time64） |
-| `shm_atime` / `shm_dtime` / `shm_ctime` | `__kernel_time64_t` |
-| `shm_cpid` / `shm_lpid` | `__kernel_pid_t` |
-| `shm_nattch` | `__kernel_ulong_t` |
-| `__unused4` / `__unused5` | `__kernel_ulong_t` |
-| `__pad2` | 仅 32 位：`u32` |
+| 字段 | 32 位偏移/宽度 | 64 位偏移/宽度 |
+|---|---|---|
+| `key` / `uid` / `gid` / `cuid` / `cgid` / `mode` | `0..24`（各 4 字节） | `0..24`（各 4 字节） |
+| `seq` / `pad` | `24` / `26`（各 2 字节） | `24` / `26`（各 2 字节） |
+| `alignment_pad` | 无 | `28`（4 字节） |
+| `unused0` / `unused1` | `28` / `32`（各 4 字节） | `32` / `40`（各 8 字节） |
+| 总大小 | 36 字节 | 48 字节 |
 
-- 编译期断言：32 位 96 字节，64 位 112 字节；
-- `IPC_SET` 用 `wall_time().as_secs()` 更新 `shm_ctime`；
+`os/StarryOS/kernel/src/ipc/shm.rs` 的 `ShmidDs` 按 Linux `shmid64_ds` 布局：
+
+| 字段 | 32 位偏移 | 64 位偏移 | 说明 |
+|---|---|---|---|
+| `shm_perm` | `0` | `0` | `IpcPerm`，36 / 48 字节 |
+| `shm_segsz` | `36` | `48` | `__kernel_size_t` |
+| `shm_atime` | `40` | `56` | 32 位为小端 low/high 两个 `unsigned long` |
+| `shm_dtime` | `48` | `64` | 同上 |
+| `shm_ctime` | `56` | `72` | 同上 |
+| `shm_cpid` / `shm_lpid` | `64` / `68` | `80` / `84` | `__kernel_pid_t` |
+| `shm_nattch` | `72` | `88` | `__kernel_ulong_t` |
+| `__unused4` / `__unused5` | `76` / `80` | `96` / `104` | `__kernel_ulong_t` |
+| 总大小 | 84 字节 | 112 字节 | `IPC_STAT` / `SHM_STAT` 写出边界 |
+
+- `IpcPerm` 与 `ShmidDs` 均有编译期字段偏移与大小断言；32 位时间字段由
+  `shmid_time_from_secs` 拆分为 low/high 字，不使用 8 字节对齐填充；
+- `shm_atime`、`shm_dtime`、`shm_ctime` 统一保存 wall-clock 秒
+  （`wall_time().as_secs()`）：`shmget` 写入 `shm_ctime`，`shmat` 更新 `shm_atime`，
+  `shmdt` 与进程退出 detach 更新 `shm_dtime`，`IPC_SET` 更新 `shm_ctime`；
 - `IPC_RMID` 不写时间字段。
 
 ## 3. syscall 入口
@@ -37,21 +51,14 @@
 1. 读取 syscall 号与参数；
 2. seccomp 决策；命中拒绝时直接设置返回值并返回；
 3. `trace_sys_enter`（无消费者时为内联检查）；
-4. 32 位：`dispatch_abi32_extra`；
-5. 通用 `Sysno` 表分发。
+4. 通过 `Sysno::new(raw_sysno)` 查 RISC-V32 Linux syscall 表；未声明编号返回 `ENOSYS`；
+5. 按 `Sysno` 分发处理。
 
-`dispatch_abi32_extra` 覆盖 `syscalls` 表缺失的旧编号：
-
-| 编号 | 名称 | 处理器 |
-|---|---|---|
-| 4 | `io_getevents` | `sys_io_getevents` |
-| 38 | `renameat` | `sys_renameat` |
-| 79 | `newfstatat` | `sys_fstatat` |
-| 80 | `fstat` | `sys_fstat` |
-| 169 | `gettimeofday` | `sys_gettimeofday` |
-| 260 | `wait4` | `sys_waitpid` |
-
-命中时结果直接作为返回值，跳过通用表分发；未命中返回 `None`。
+RISC-V32 Linux 7.2.10 表不声明旧编号 `io_getevents/4`、`renameat/38`、
+`newfstatat/79`、`fstat/80`、`gettimeofday/169`、`wait4/260`，这些编号在 32 位上
+直接走 `Sysno::new` 失败路径返回 `ENOSYS`，不转换为其他系统调用。64 位目标保留
+这些 `Sysno` 变体及其分发分支。等待族重启判断在 32 位仅匹配 `waitid`，在 64 位匹配
+`wait4`/`waitid`。
 
 ## 4. 64 位参数
 

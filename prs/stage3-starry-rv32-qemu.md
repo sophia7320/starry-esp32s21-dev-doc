@@ -15,7 +15,7 @@
 阶段一提供板无关 RV32 支持，阶段二完成 ESP32-S31 板级 ArceOS 适配。StarryOS 需要：
 
 - 32 位内核配置与用户空间布局；
-- 32 位 syscall ABI（time64/`*64`、旧编号 syscall、寄存器对参数）；
+- 32 位 syscall ABI（time64/`*64`、RISC-V32 syscall 表与未声明编号 `ENOSYS`、寄存器对参数）；
 - ELF32 用户程序加载与 16 字节初始栈对齐；
 - 可配置的高位内核布局（QEMU 与板级地址不同）；
 - StarryOOS 的 RV32 QEMU 预设与最小 initramfs 测试。
@@ -26,11 +26,13 @@
 
 - `config/mod.rs` 选择 `config/riscv32.rs`：用户空间 1.5 GiB、用户栈 8 MiB、
   信号跳板 `0x5F000000`、内核栈 `0x40000`。
-- `syscall/abi.rs` 按位宽选择 `AbiTimespec`；`syscall/mod.rs` 增加
-  `dispatch_abi32_extra`（`io_getevents`、`renameat`、`newfstatat`、`fstat`、
-  `gettimeofday`、`wait4`）与 64 位参数的寄存器对拼接。
-- `ipc/shm.rs` 采用 time64 `ShmidDs`：32 位 96 字节、64 位 112 字节，32 位显式 padding；
-  `IPC_SET` 使用 wall time。
+- `syscall/abi.rs` 按位宽选择 `AbiTimespec`；`syscall/mod.rs` 使用 `syscalls` 的
+  RISC-V32 Linux syscall 表，未声明编号（`4/38/79/80/169/260`）经 `Sysno::new`
+  返回 `ENOSYS`，不转换为其他系统调用；64 位参数使用寄存器对拼接。
+- `ipc/permission.rs` 与 `ipc/shm.rs` 按 Linux `ipc64_perm`/`shmid64_ds` 定义 32 位布局：
+  `IpcPerm` 36 字节、`ShmidDs` 84 字节（64 位 48/112 字节），32 位时间字段为 low/high 字；
+  字段偏移与大小由编译期断言约束；`shm_atime`/`shm_dtime`/`shm_ctime` 使用
+  wall-clock 秒（`wall_time().as_secs()`）。
 - `mm/loader.rs`：ELF32 加载、静态 `ET_EXEC`、初始栈 16 字节对齐；RV32 不做重定位。
 - 内核原子统一使用 `ax_atomic`，RV32 启用单核后端。
 
@@ -51,20 +53,30 @@
 - 用例 `rv32-dynamic-shell`：`#!/bin/sh` 脚本经动态 BusyBox 1.38.0（musl riscv32-sf）
   执行，成功输出 `STARRY_RV32_DYNAMIC_SH_PASSED`；解释器由 `PT_INTERP` 映射，
   auxv 提供 `AT_PHDR`/`AT_ENTRY`/`AT_BASE`。
+- 用例 `rv32-abi`：静态 ELF32 探针验证 `shmctl(IPC_STAT/SHM_STAT)` 的 84 字节布局、
+  attach/detach/change 的 wall-clock 时间戳，以及未声明原始 syscall 的 `ENOSYS`；成功输出
+  `STARRY_RV32_ABI_PASSED`。
+- `.github/ci/checks/starry.toml` 注册 `test-starry-riscv32-qemu`（`starry:riscv32`）执行
+  `starry test qemu --arch riscv32`；`scripts/test/ci_impact.py::ARCH_TARGETS` 增加
+  `riscv32 = "riscv32imac-unknown-none-elf"`，`scripts/test/ci_plan.py` 由它派生支持的
+  影响目标。
 
 ## 验证
 
 ```bash
-cargo xtask starry test qemu --arch riscv32   # 2/2
-cargo xtask arceos build --preset esp32s31    # 通过（阶段二回归）
+cargo xtask starry test qemu --arch riscv32        # 3/3
+cargo xtask starry test qemu --arch riscv64 -c pid1 # 1/1
+python3 -m unittest scripts/test/test_ci_impact.py scripts/test/test_ci_plan.py scripts/test/test_ci_suite.py # 107 OK
+cargo xtask clippy --package starry-kernel         # 未完成：宿主缺少 aarch64-linux-musl-gcc
 ```
 
 QEMU 日志：内核完成虚拟内存、设备与中断、调度器、pseudofs 与 `ax-net` 初始化后进入用户态；
-静态 init 输出成功标记；动态 shell 经 musl 重定位后输出成功标记。
+静态 init 输出成功标记；动态 shell 经 musl 重定位后输出成功标记；ABI 探针验证共享内存布局、wall-clock 时间戳与 `ENOSYS`。
 
 ## 范围与限制
 
-- 只覆盖单个 QEMU initramfs 用例；RV32 LTP/ABI 全量回归与 RV32 ktest 未覆盖。
+- 覆盖三个 RV32 QEMU 用例（静态 init、动态 shell、ABI 探针）；RV32 LTP 与 RV32 ktest 未覆盖。
+- `cargo xtask clippy --package starry-kernel` 因宿主缺少 `aarch64-linux-musl-gcc` 未完成，其余 ABI 探针与 QEMU 用例已执行。
 - 单 hart；RV32 SMP 未启用。
 - RV32 重定位未实现，用户程序必须是静态 `ET_EXEC`。
 - 板级 Starry 启动（内嵌 initramfs、CLIC 时间线、flash rootfs）属于阶段四。
