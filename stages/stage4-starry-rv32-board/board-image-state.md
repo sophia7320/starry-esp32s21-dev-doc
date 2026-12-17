@@ -28,9 +28,10 @@
 - `somehal::host_initramfs` 接管后，内核从 cpio 挂载根并查找 `/init`；
 - cpio 中的 `init` 为静态 ELF32，打印标记后保持阻塞。
 
-构建产物已验证：镜像含 cpio、大小 4,972,868 B、span 满足 loader 约束；cpio 的 name/data
-补零由构建期校验强制。实板运行已验证到 `host initramfs unpacked: UnpackReport { archives: 1,
-entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。此外，`fit_its = None`。
+构建产物已验证：镜像含 cpio、大小 4,985,156 B（span `0x4c1144`）、满足 5 MiB `linux`
+分区与 loader 约束；cpio 的 name/data 补零由构建期校验强制。实板运行已验证到
+`host initramfs unpacked: UnpackReport { archives: 1, entries: 1 }` 与
+`host root selected: Memory`，`/init` 查找随即开始。此外，`fit_its = None`。
 
 ## 4. 内存预算与线程容量
 
@@ -40,7 +41,7 @@ entries: 1 }` 与 `host root selected: Memory`，`/init` 查找随即开始。�
 - 实板表现：`ax_net` 启动 `net-protocol` 执行器时线程资源分配失败，
   `RuntimeFailure(4)`；`RuntimeStatus::NoMemory = 4`。
 - QEMU 复现：`rv32-lowmem` 用例固定 32 MiB 内存，启动后堆 8.71 MiB，复现 `NoMemory`。
-- 修复：板级预设设置 `AX_TASK_THREAD_CAPACITY=512`，由 `TaskSystemConfig` 按值覆盖容量；
+- 修复：板级预设设置 `AX_TASK_THREAD_CAPACITY=256`，由 `TaskSystemConfig` 按值覆盖容量；
   默认（未设置）仍为 4096。
 
 `rv32-lowmem` 作为该内存预算的回归用例保留在 `test-suit/starryos/qemu/rv32-lowmem/`。
@@ -80,7 +81,14 @@ rootfs 镜像由 `scripts/esp32s31/` 的两个脚本生成：
 espflash write-bin -c esp32s31 -p PORT -B 921600 0x710000 out/rootfs.ext2
 ```
 
-实板验证：动态 BusyBox `/bin/sh` 启动并显示 `~ #`。为容纳 ext2 与动态加载器：
+`make-ext2-rootfs.sh` 在镜像中生成 `/init` 脚本：导出 `HOME`、`PATH` 与
+`PS1='~ # '`，输出 `STARRY_RV32_BOARD_INIT_PASSED`，然后 `exec /bin/sh`。
+`EXTRA` 目录参数可追加或覆盖镜像文件。
+
+实板验证：内核只读挂载 ext2 rootfs，执行 `/init` 后进入动态 BusyBox `/bin/sh`
+（提示符 `~ #`）；`uname -a` 输出 `Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux`。
+自动化入口 `scripts/esp32s31/board-test.py` 完成烧写、复位、串口抓取与验收检查，实板运行通过。
+为容纳 ext2 与动态加载器：
 
 - rv32 内核栈降为 128 KiB；板级线程容量 256；
 - 可执行页与 ELF 加载后调用厂商 SBI I-cache 同步（`0x09000612, a6=4`）；
@@ -105,8 +113,9 @@ HAL 输出，输入源由 CLIC 输入 32 的 UART RX 中断驱动：
   tty 读线程排空 FIFO 后重新使能 RX 中断；
 - 接收器首次使用时配置 8N1、RX FIFO 阈值 1，并使能 RX 采样时钟，分频沿用 loader；
 - 行规程只在读操作释放满环形缓冲空间时才唤醒输入泵；
-- 效果：交互 shell 可回显并执行命令（`uname -a` 等）；实测单键回显约 23 ms，
-  `echo` 整行往返约 320 ms；
+- 效果：交互 shell 可回显并执行命令（`uname -a` 等）；实测单键回显约 0.13 s，
+  `echo` 内置命令往返约 0.4 s；
 - 限制：BusyBox 无 job control（`can't access tty`），其行编辑器每字符发起多个系统
-  调用，整行输入仍非“零延迟”；外部命令启动/退出（如 `uname`）耗时秒级；
+  调用，整行输入仍非“零延迟”；外部命令启动/退出耗时秒级（`cat /proc/uptime` 约 7 s，
+  `uname -a` 约 13 s）；
 - 存在 runtime serial 的平台路径不变。

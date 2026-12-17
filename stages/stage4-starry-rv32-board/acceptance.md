@@ -23,4 +23,36 @@
 
 - 实板验证需要硬件、`espflash` 与串口（115200 8N1）；
 - 下载/写入地址、工具版本与镜像数据见 `global-data.md`；
-- 当前仓库不提供自动化板测入口；CI 覆盖构建与 QEMU 回归。
+- 自动化板测入口为 `scripts/esp32s31/board-test.py`；CI 覆盖构建与 QEMU 回归。
+
+## 4. 自动化板测
+
+完整流程：
+
+```bash
+cargo xtask starry build --preset esp32s31
+./scripts/esp32s31/make-ext2-rootfs.sh out/userland out/rootfs.ext2 0x200000
+python3 scripts/esp32s31/board-test.py --rootfs out/rootfs.ext2
+```
+
+脚本复位实板后校验 StarryOS RV32 banner、内核初始化日志、内置 initramfs、ext2 只读根挂载、
+用户态 init 标记 `STARRY_RV32_BOARD_INIT_PASSED`，再通过串口 shell 执行 `echo`、
+两次 `cat /proc/uptime`（间隔覆盖 `13.42 s` 32 位 tick 回绕）、`uname -a` 与稳定标记；
+日志中的 panic、未知 trap、未路由 CLIC 输入、init 查找失败与 `RuntimeFailure(4)` 判定失败。
+完整串口日志写入 `target/esp32s31-starry/board-test.log`。
+
+实板运行结果（`/dev/ttyUSB0`，115200 8N1）：
+
+```text
+boot: prompt reached in 19552 captured bytes
+boot: banner, initramfs, ext2 root, init marker OK
+shell: builtin echo OK
+timer: first uptime 9.91s; waiting past tick wrap
+timer: uptime advanced to 31.94s past the 13.42s tick wrap
+userspace: dynamic BusyBox uname OK after tick wrap
+stability: shell responsive after userspace command
+PASS: board validation log saved to target/esp32s31-starry/board-test.log
+```
+
+其中 `uname -a` 输出 `Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux`，
+`/proc/uptime` 跨 32 位 tick 回绕后继续递增；子进程退出后 shell 继续响应。

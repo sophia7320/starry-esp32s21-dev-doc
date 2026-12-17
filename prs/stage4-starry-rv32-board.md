@@ -57,6 +57,8 @@
   `ESHM` magic、窗口几何与 ext2 superblock；
 - 注册只读块设备，root 只读挂载 `rootfs` 分区；窗口缺失或校验失败回退 initramfs；
 - `scripts/esp32s31/` 增加 userland 提取与 ext2 镜像生成脚本，镜像写入 `0x710000`；
+- 生成的 rootfs 包含 `/init` 脚本：导出 `HOME`/`PATH` 与 `PS1='~ # '`，输出
+  `STARRY_RV32_BOARD_INIT_PASSED` 后 `exec /bin/sh`；
 - 实板启动动态 BusyBox `/bin/sh`；控制台输出走 HAL/SBI，输入走 UART0 RX 中断；
 - 分区表二进制补齐 MD5 条目；`data` 分区写入与 UBIFS 未实现。
 
@@ -76,6 +78,16 @@
   5 MiB 分区容量与清单 CRC32；
 - 写入位置：内核 `0x210000`，清单 `0x70F000`（最后写入）。
 
+### 板级自动化验证
+
+- `scripts/esp32s31/board-test.py` 校验清单 CRC 后按顺序烧写 rootfs、`Image` 与清单；
+- 通过 CP210x DTR/RTS 复位进入正常启动，捕获 115200 8N1 串口日志并写入
+  `target/esp32s31-starry/board-test.log`；
+- 验收项：StarryOS RV32 banner、内核初始化日志、内置 initramfs、ext2 只读根挂载、
+  用户 init 标记、串口 shell、两次 `cat /proc/uptime` 跨 13.42 s 32 位 tick 回绕、
+  回绕后 `uname -a` 动态执行与稳定标记；扫描 panic、未知 trap、未路由 CLIC 输入、
+  init 查找失败与 `RuntimeFailure(4)`。
+
 ## 验证
 
 ```bash
@@ -86,14 +98,30 @@ cargo xtask arceos test qemu --arch riscv64 -g rust   # 6/6
 cargo xtask starry test qemu --arch riscv32           # 3/3（含 rv32-lowmem）
 cargo xtask starry test qemu --arch riscv64 -c pid1    # 1/1
 cargo xtask test --since HEAD~1                        # 554 个 std 测试通过
+python3 scripts/esp32s31/board-test.py --rootfs out/rootfs.ext2  # 实板通过
 ```
+
+实板串口关键输出：
+
+```text
+STARRY_RV32_BOARD_INIT_PASSED
+/bin/sh: can't access tty; job control turned off
+~ # 
+Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
+```
+
+`board-test.py` 结果：prompt 19552 B 捕获；banner、initramfs、ext2 root、init marker OK；
+`echo` OK；uptime `9.91 s -> 31.94 s` 跨 13.42 s tick 回绕；回绕后 `uname -a` OK；
+shell 持续响应，无失败签名。
 
 ## 范围与限制
 
-- 实板验证：ext2 rootfs 只读挂载、动态 BusyBox `/bin/sh`、交互命令执行
-  （单键回显约 23 ms，整行 `echo` 往返约 320 ms）。
+- 实板验证：ext2 rootfs 只读挂载、`/init` 标记与动态 BusyBox `/bin/sh`、交互命令执行
+  （单键回显约 0.13 s，`echo` 内置命令往返约 0.4 s）。
 - 控制台输出走 HAL/SBI；UART runtime 关闭（UART0 TX 与 hart0 冲突），输入使用
-  CLIC 输入 32 的 UART RX 中断；外部命令启动/退出仍耗时秒级。
+  CLIC 输入 32 的 UART RX 中断；外部命令启动/退出仍耗时秒级（`cat /proc/uptime` 约 7 s，
+  `uname -a` 约 13 s）。
 - rootfs 只读；`data` 分区写入与 UBIFS 未实现。
 - BusyBox 无 job control（`can't access tty`）。
-- 分区表变更需要重新烧写分区表，并把 rootfs 写入 `0x710000`。
+- 分区表变更需要重新烧写分区表，并把 rootfs 写入 `0x710000`；生成 rootfs 需使用更新后的
+  脚本以包含 `/init`。
